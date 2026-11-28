@@ -1,7 +1,9 @@
 import type {
   Kyc,
   LedgerAccount,
+  Role,
   User,
+  UserRole,
   Wallet,
   WalletBalance,
 } from '../../../lib/prisma/generated/client.js';
@@ -21,22 +23,10 @@ export interface WalletView {
   updatedAt: Date;
 }
 
-// export interface KycView {
-//   id: string;
-//   userId: string;
-//   status: Kyc['status'];
-//   submittedData: Kyc['submittedData'];
-//   reviewNote: string | null;
-//   reviewedAt: Date | null;
-//   createdAt: Date;
-//   updatedAt: Date;
-// }
-
 export interface KycView {
   id: string;
   userId: string;
   status: Kyc['status'];
-  // submittedData: Kyc['submittedData'];
   reviewNote: string | null;
   reviewedAt: Date | null;
   createdAt: Date;
@@ -53,7 +43,16 @@ export interface KycView {
   documentExpiryDate?: Date | null;
   provider?: Kyc['provider'] | null;
   providerReference?: string | null;
-  // providerResponse: JsonValue | null;
+}
+
+export interface RoleItemView {
+  id: string;
+  roleId: string;
+  roleName?: string;
+  roleCode?: string;
+  assignedBy?: string | null;
+  assignedAt: Date;
+  expiresAt: Date | null;
 }
 
 export interface UserView {
@@ -71,6 +70,7 @@ export interface UserProfileView extends UserView {
   wallets: WalletView[];
   kyc: KycView | null;
   profile: ProfileView | null;
+  roles: RoleItemView[];
 }
 
 export function mapWallet(
@@ -95,7 +95,6 @@ export function mapKyc(kyc: Kyc | null): KycView | null {
     id: kyc.id,
     userId: kyc.userId,
     status: kyc.status,
-    // submittedData: kyc.submittedData,
     documentType: kyc.documentType,
     reviewNote: kyc.reviewNote,
     reviewedAt: kyc.reviewedAt,
@@ -125,13 +124,41 @@ export type UserRecord = {
   updatedAt: Date;
 };
 
+type UserRoleItem = {
+  id: string;
+  roleId: string;
+  roleName?: string;
+  roleCode?: string;
+  assignedBy?: string | null;
+  assignedAt: Date;
+  expiresAt?: Date | null;
+  role?: {
+    name?: string;
+    code?: string;
+  } | null;
+};
+
 type UserWithRelations = UserRecord & {
   wallet: (Wallet & { balances: WalletBalance[] }) | null;
   kyc: Kyc | null;
   profile?: ProfileRecord | null;
+  userRole?: UserRoleItem[];
+  roles?: UserRoleItem[];
 };
 
 export function mapUserProfile(user: UserWithRelations): UserProfileView {
+  const rolesList: RoleItemView[] = (user.userRole || user.roles || []).map(
+    (ur) => ({
+      id: ur.id,
+      roleId: ur.roleId,
+      roleName: ur.roleName ?? ur.role?.name,
+      roleCode: ur.roleCode ?? ur.role?.code,
+      assignedBy: ur.assignedBy ?? null,
+      assignedAt: ur.assignedAt,
+      expiresAt: ur.expiresAt ?? null,
+    }),
+  );
+
   return {
     id: user.id,
     email: user.email,
@@ -144,5 +171,6 @@ export function mapUserProfile(user: UserWithRelations): UserProfileView {
     wallets: user.wallet?.balances.map(mapWallet) ?? [],
     kyc: mapKyc(user.kyc),
     profile: mapProfile(user.profile ?? null),
+    roles: rolesList,
   };
 }

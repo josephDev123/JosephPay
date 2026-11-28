@@ -102,6 +102,47 @@ export class ProfileDto {
   updatedAt!: string;
 }
 
+export class UserRoleItemDto {
+  @ApiProperty({
+    example: '1d3a8e2e-4a8f-4a1a-9a3f-6c2f55f1a222',
+  })
+  id!: string;
+
+  @ApiProperty({
+    example: 'c2d1f7f5-7f87-45ed-86d1-4f3f6a5c4e01',
+  })
+  roleId!: string;
+
+  @ApiPropertyOptional({
+    example: 'Customer',
+  })
+  roleName?: string;
+
+  @ApiPropertyOptional({
+    example: 'CUSTOMER',
+  })
+  roleCode?: string;
+
+  @ApiPropertyOptional({
+    example: 'SYSTEM_REGISTRATION',
+    nullable: true,
+  })
+  assignedBy?: string | null;
+
+  @ApiProperty({
+    example: '2026-11-28T12:00:00.000Z',
+    format: 'date-time',
+  })
+  assignedAt!: string;
+
+  @ApiPropertyOptional({
+    example: null,
+    format: 'date-time',
+    nullable: true,
+  })
+  expiresAt?: string | null;
+}
+
 export class UserProfileDto {
   @ApiProperty({
     example: '4b0ebf08-1c4c-4a7d-8b0a-9f4d42c1f4bc',
@@ -163,7 +204,13 @@ export class UserProfileDto {
     nullable: true,
   })
   kyc!: KycDto | null;
+
+  @ApiProperty({
+    type: () => [UserRoleItemDto],
+  })
+  roles!: UserRoleItemDto[];
 }
+
 export class AuthLoginResponseDto {
   @ApiProperty({
     example: true,
@@ -237,6 +284,13 @@ export class CreateUserRequestDto {
     minLength: 8,
   })
   password!: string;
+
+  @ApiPropertyOptional({
+    example: 'CUSTOMER',
+    description:
+      'Initial role code for the user. Defaults to CUSTOMER. Public self-registration allows CUSTOMER or MERCHANT.',
+  })
+  roleCode?: string;
 }
 
 export class VerifyEmailRequestDto {
@@ -630,4 +684,313 @@ export class WebhookResponseDto {
 
   @ApiProperty({ type: () => WebhookResponseDataDto })
   data!: WebhookResponseDataDto;
+}
+
+// ==========================================
+// AUTHORIZATION & RBAC SWAGGER MODELS
+// ==========================================
+
+export class PermissionDto {
+  @ApiProperty({ example: 'e3b0c442-98fc-1c14-9afb-4c7fa3b74501' })
+  id!: string;
+
+  @ApiProperty({ example: 'Create Users' })
+  name!: string;
+
+  @ApiProperty({ example: 'users:create' })
+  code!: string;
+
+  @ApiProperty({ example: 'users' })
+  resource!: string;
+
+  @ApiProperty({ example: 'create' })
+  action!: string;
+
+  @ApiPropertyOptional({ example: 'Allows creating new user accounts', nullable: true })
+  description!: string | null;
+
+  @ApiProperty({ example: '2026-11-28T12:00:00.000Z', format: 'date-time' })
+  createdAt!: string;
+}
+
+export class CreatePermissionRequestDto {
+  @ApiProperty({ example: 'Create Users', description: 'Human-readable permission name' })
+  name!: string;
+
+  @ApiProperty({ example: 'users:create', description: 'Unique permission code formatted as resource:action' })
+  code!: string;
+
+  @ApiProperty({ example: 'users', description: 'Resource entity being protected' })
+  resource!: string;
+
+  @ApiProperty({ example: 'create', description: 'Action allowed on the resource' })
+  action!: string;
+
+  @ApiPropertyOptional({ example: 'Allows creating new user accounts', description: 'Optional description of permission' })
+  description?: string;
+}
+
+export class UpdatePermissionRequestDto {
+  @ApiPropertyOptional({ example: 'Create Customer Accounts', description: 'Updated permission name' })
+  name?: string;
+
+  @ApiPropertyOptional({ example: 'users:create', description: 'Updated unique permission code' })
+  code?: string;
+
+  @ApiPropertyOptional({ example: 'users', description: 'Updated target resource' })
+  resource?: string;
+
+  @ApiPropertyOptional({ example: 'create', description: 'Updated action' })
+  action?: string;
+
+  @ApiPropertyOptional({ example: 'Updated description for creating customer accounts', nullable: true })
+  description?: string | null;
+}
+
+export class PermissionResponseDto {
+  @ApiProperty({ example: true })
+  success!: true;
+
+  @ApiProperty({ example: 'Permission created successfully' })
+  message!: string;
+
+  @ApiProperty({ type: () => PermissionDto })
+  data!: PermissionDto;
+}
+
+export class PaginatedPermissionsDataDto {
+  @ApiProperty({ type: () => [PermissionDto] })
+  items!: PermissionDto[];
+
+  @ApiProperty({ example: 42 })
+  total!: number;
+
+  @ApiProperty({ example: 1 })
+  page!: number;
+
+  @ApiProperty({ example: 20 })
+  limit!: number;
+
+  @ApiProperty({ example: 3 })
+  totalPages!: number;
+}
+
+export class PaginatedPermissionsResponseDto {
+  @ApiProperty({ example: true })
+  success!: true;
+
+  @ApiProperty({ example: 'Permissions retrieved successfully' })
+  message!: string;
+
+  @ApiProperty({ type: () => PaginatedPermissionsDataDto })
+  data!: PaginatedPermissionsDataDto;
+}
+
+export class DeleteActionDataDto {
+  @ApiProperty({ example: true })
+  deleted!: boolean;
+}
+
+export class DeletePermissionResponseDto {
+  @ApiProperty({ example: true })
+  success!: true;
+
+  @ApiProperty({ example: 'Permission deleted successfully' })
+  message!: string;
+
+  @ApiProperty({ type: () => DeleteActionDataDto })
+  data!: DeleteActionDataDto;
+}
+
+export class RoleDto {
+  @ApiProperty({ example: 'c2d1f7f5-7f87-45ed-86d1-4f3f6a5c4e01' })
+  id!: string;
+
+  @ApiProperty({ example: 'Finance Officer' })
+  name!: string;
+
+  @ApiProperty({ example: 'FINANCE_OFFICER' })
+  code!: string;
+
+  @ApiPropertyOptional({ example: 'Can view transactions and manage settlements', nullable: true })
+  description!: string | null;
+
+  @ApiProperty({ example: false, description: 'True for immutable core system roles' })
+  isSystem!: boolean;
+
+  @ApiProperty({ example: true })
+  isActive!: boolean;
+
+  @ApiProperty({ example: '2026-11-28T12:00:00.000Z', format: 'date-time' })
+  createdAt!: string;
+
+  @ApiProperty({ example: '2026-11-28T12:00:00.000Z', format: 'date-time' })
+  updatedAt!: string;
+
+  @ApiProperty({ type: () => [PermissionDto] })
+  permissions!: PermissionDto[];
+}
+
+export class CreateRoleRequestDto {
+  @ApiProperty({ example: 'Finance Officer', description: 'Human-readable role name' })
+  name!: string;
+
+  @ApiProperty({ example: 'FINANCE_OFFICER', description: 'Unique uppercase role code' })
+  code!: string;
+
+  @ApiPropertyOptional({ example: 'Can view transactions and manage settlements', description: 'Optional role description' })
+  description?: string;
+
+  @ApiPropertyOptional({ example: false, default: false, description: 'Whether this is a protected system role' })
+  isSystem?: boolean;
+
+  @ApiPropertyOptional({ example: true, default: true, description: 'Whether the role is active' })
+  isActive?: boolean;
+
+  @ApiPropertyOptional({
+    type: [String],
+    example: ['e3b0c442-98fc-1c14-9afb-4c7fa3b74501'],
+    description: 'Initial permission UUIDs to attach upon creation',
+    default: [],
+  })
+  permissionIds?: string[];
+}
+
+export class UpdateRoleRequestDto {
+  @ApiPropertyOptional({ example: 'Senior Finance Officer', description: 'Updated role name' })
+  name?: string;
+
+  @ApiPropertyOptional({ example: 'Updated role description', nullable: true })
+  description?: string | null;
+
+  @ApiPropertyOptional({ example: true, description: 'Activate or deactivate this role' })
+  isActive?: boolean;
+
+  @ApiPropertyOptional({
+    type: [String],
+    example: ['e3b0c442-98fc-1c14-9afb-4c7fa3b74501'],
+    description: 'Sync role permissions: omitted IDs will be detached, newly included attached',
+  })
+  permissionIds?: string[];
+}
+
+export class ManageRolePermissionsRequestDto {
+  @ApiProperty({
+    type: [String],
+    example: ['e3b0c442-98fc-1c14-9afb-4c7fa3b74501'],
+    description: 'Array of permission UUIDs to attach or detach',
+  })
+  permissionIds!: string[];
+}
+
+export class RoleResponseDto {
+  @ApiProperty({ example: true })
+  success!: true;
+
+  @ApiProperty({ example: 'Role created successfully' })
+  message!: string;
+
+  @ApiProperty({ type: () => RoleDto })
+  data!: RoleDto;
+}
+
+export class PaginatedRolesDataDto {
+  @ApiProperty({ type: () => [RoleDto] })
+  items!: RoleDto[];
+
+  @ApiProperty({ example: 6 })
+  total!: number;
+
+  @ApiProperty({ example: 1 })
+  page!: number;
+
+  @ApiProperty({ example: 20 })
+  limit!: number;
+
+  @ApiProperty({ example: 1 })
+  totalPages!: number;
+}
+
+export class PaginatedRolesResponseDto {
+  @ApiProperty({ example: true })
+  success!: true;
+
+  @ApiProperty({ example: 'Roles retrieved successfully' })
+  message!: string;
+
+  @ApiProperty({ type: () => PaginatedRolesDataDto })
+  data!: PaginatedRolesDataDto;
+}
+
+export class DeleteRoleResponseDto {
+  @ApiProperty({ example: true })
+  success!: true;
+
+  @ApiProperty({ example: 'Role deleted successfully' })
+  message!: string;
+
+  @ApiProperty({ type: () => DeleteActionDataDto })
+  data!: DeleteActionDataDto;
+}
+
+export class AssignUserRoleRequestDto {
+  @ApiProperty({ example: '4b0ebf08-1c4c-4a7d-8b0a-9f4d42c1f4bc', description: 'Target user UUID' })
+  userId!: string;
+
+  @ApiProperty({ example: 'c2d1f7f5-7f87-45ed-86d1-4f3f6a5c4e01', description: 'Role UUID to assign' })
+  roleId!: string;
+
+  @ApiPropertyOptional({
+    example: '2027-12-31T23:59:59.000Z',
+    format: 'date-time',
+    description: 'Optional role expiration date',
+    nullable: true,
+  })
+  expiresAt?: string | null;
+}
+
+export class RevokeUserRoleRequestDto {
+  @ApiProperty({ example: '4b0ebf08-1c4c-4a7d-8b0a-9f4d42c1f4bc', description: 'Target user UUID' })
+  userId!: string;
+
+  @ApiProperty({ example: 'c2d1f7f5-7f87-45ed-86d1-4f3f6a5c4e01', description: 'Role UUID to revoke' })
+  roleId!: string;
+}
+
+export class UserRoleResponseDto {
+  @ApiProperty({ example: true })
+  success!: true;
+
+  @ApiProperty({ example: 'Role assigned to user successfully' })
+  message!: string;
+
+  @ApiProperty({ type: () => UserRoleItemDto })
+  data!: UserRoleItemDto;
+}
+
+export class RevokeActionDataDto {
+  @ApiProperty({ example: true })
+  revoked!: boolean;
+}
+
+export class RevokeUserRoleResponseDto {
+  @ApiProperty({ example: true })
+  success!: true;
+
+  @ApiProperty({ example: 'Role revoked from user successfully' })
+  message!: string;
+
+  @ApiProperty({ type: () => RevokeActionDataDto })
+  data!: RevokeActionDataDto;
+}
+
+export class UserRolesListResponseDto {
+  @ApiProperty({ example: true })
+  success!: true;
+
+  @ApiProperty({ example: 'User roles retrieved successfully' })
+  message!: string;
+
+  @ApiProperty({ type: () => [UserRoleItemDto] })
+  data!: UserRoleItemDto[];
 }

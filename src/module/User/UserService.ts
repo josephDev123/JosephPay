@@ -28,12 +28,15 @@ import type { ProfileRecord } from '../Profile/mappers/profile.mapper.js';
 import { EmailVerificationService } from '../email-verification/email-verification.service.js';
 import type { VerifyEmailDto } from './dto/verify-email.dto.js';
 import type { ResendVerificationDto } from './dto/resend-verification.dto.js';
+import { RolesService } from '../Authorization/roles/roles.service.js';
+import type { UserRoleView } from '../Authorization/roles/types/role.types.js';
 
 type RegistrationResult = {
   user: UserRecord;
   profile: ProfileRecord;
   kyc: Kyc;
   wallet: Wallet & { balances: WalletBalance[] };
+  roles: UserRoleView[];
   verificationOtp: string;
 };
 
@@ -45,6 +48,7 @@ export class UserService {
     private readonly kycRepository: KycRepository,
     private readonly profileRepository: ProfileRepository,
     private readonly emailVerificationService: EmailVerificationService,
+    private readonly rolesService: RolesService,
   ) {}
 
   async register(input: CreateUserDto): Promise<UserProfileView> {
@@ -89,11 +93,21 @@ export class UserService {
             firstName: user.firstName,
           });
 
+        const assignedRole = await this.rolesService.assignRoleOnRegistration(
+          {
+            userId: user.id,
+            roleCode: input.roleCode || 'CUSTOMER',
+            assignedBy: 'SYSTEM_REGISTRATION',
+          },
+          database,
+        );
+
         return {
           user,
           profile,
           kyc,
           wallet: wallets,
+          roles: [assignedRole],
           verificationOtp,
         } satisfies RegistrationResult;
       });
@@ -112,6 +126,7 @@ export class UserService {
         profile: result.profile,
         wallet: result.wallet,
         kyc: result.kyc,
+        roles: result.roles,
       });
     } catch (error) {
       if (error instanceof ConflictException) {

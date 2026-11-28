@@ -1,0 +1,17 @@
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  code        String   @unique
+  resource    String
+  action      String
+
+  description String?
+
+  createdAt   DateTime @default(now())
+
+  roles       RolePermission[]
+
+  @@index([resource])
+  @@map("permissions")
+}

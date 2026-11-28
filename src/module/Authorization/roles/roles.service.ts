@@ -1,0 +1,381 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from '../../../lib/prisma/prisma.service.js';
+import { errorResponse } from '../../../shared/http/api-response.js';
+import { PermissionsRepository } from '../permissions/permissions.repository.js';
+import type {
+  AssignUserRoleDto,
+  RevokeUserRoleDto,
+} from './dto/assign-user-role.dto.js';
+import type { CreateRoleDto } from './dto/create-role.dto.js';
+import type { QueryRoleDto } from './dto/query-role.dto.js';
+import type { UpdateRoleDto } from './dto/update-role.dto.js';
+import { mapRole, mapRoles, mapUserRole } from './mappers/role.mapper.js';
+import { RolesRepository, type DatabaseClient } from './roles.repository.js';
+import type {
+  PaginatedRoles,
+  RoleView,
+  UserRoleView,
+} from './types/role.types.js';
+
+const ALLOWED_REGISTRATION_ROLES = ['CUSTOMER', 'MERCHANT'] as const;
+
+@Injectable()
+export class RolesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly rolesRepository: RolesRepository,
+    private readonly permissionsRepository: PermissionsRepository,
+  ) {}
+
+  async createRole(dto: CreateRoleDto): Promise<RoleView> {
+    const existingRole = await this.rolesRepository.findByCode(dto.code);
+    if (existingRole) {
+      throw new ConflictException(
+        errorResponse(
+          'Role with this code already exists',
+          'ROLE_CODE_EXISTS',
+          [`Role code "${dto.code}" is already taken`],
+        ),
+      );
+    }
+
+    if (dto.permissionIds && dto.permissionIds.length > 0) {
+      const permissions = await this.permissionsRepository.findByIds(
+        dto.permissionIds,
+      );
+      if (permissions.length !== dto.permissionIds.length) {
+        throw new BadRequestException(
+          errorResponse(
+            'One or more permission IDs are invalid',
+            'INVALID_PERMISSIONS',
+            ['Ensure all specified permission IDs exist in the database'],
+          ),
+        );
+      }
+    }
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const role = await this.rolesRepository.create(
+        {
+          name: dto.name,
+          code: dto.code,
+          description: dto.description,
+          isSystem: dto.isSystem,
+          isActive: dto.isActive,
+        },
+        tx,
+      );
+
+      if (dto.permissionIds && dto.permissionIds.length > 0) {
+        await this.rolesRepository.addPermissions(
+          role.id,
+          dto.permissionIds,
+          tx,
+        );
+      }
+
+      return this.rolesRepository.findById(role.id, tx);
+    });
+
+    return mapRole(created!);
+  }
+
+  async getRoles(query: QueryRoleDto): Promise<PaginatedRoles> {
+    const { items, total } = await this.rolesRepository.findMany(query);
+    const limit = query.limit ?? 20;
+    const page = query.page ?? 1;
+
+    return {
+      items: mapRoles(items),
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit) || 1,
+    };
+  }
+
+  async getRoleById(id: string): Promise<RoleView> {
+    const role = await this.rolesRepository.findById(id);
+    if (!role) {
+      throw new NotFoundException(
+        errorResponse('Role not found', 'ROLE_NOT_FOUND', [
+          `No role found with id: ${id}`,
+        ]),
+      );
+    }
+    return mapRole(role);
+  }
+
+  async updateRole(id: string, dto: UpdateRoleDto): Promise<RoleView> {
+    const role = await this.rolesRepository.findById(id);
+    if (!role) {
+      throw new NotFoundException(
+        errorResponse('Role not found', 'ROLE_NOT_FOUND', [
+          `No role found with id: ${id}`,
+        ]),
+      );
+    }
+
+    if (dto.permissionIds && dto.permissionIds.length > 0) {
+      const permissions = await this.permissionsRepository.findByIds(
+        dto.permissionIds,
+      );
+      if (permissions.length !== dto.permissionIds.length) {
+        throw new BadRequestException(
+          errorResponse(
+            'One or more permission IDs are invalid',
+            'INVALID_PERMISSIONS',
+            ['Ensure all specified permission IDs exist in the database'],
+          ),
+        );
+      }
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await this.rolesRepository.update(
+        id,
+        {
+          name: dto.name,
+          description: dto.description,
+          isActive: dto.isActive,
+        },
+        tx,
+      );
+
+      if (dto.permissionIds !== undefined) {
+        await this.rolesRepository.syncPermissions(id, dto.permissionIds, tx);
+      }
+
+      return this.rolesRepository.findById(id, tx);
+    });
+
+    return mapRole(updated!);
+  }
+
+  async deleteRole(id: string): Promise<{ deleted: boolean }> {
+    const role = await this.rolesRepository.findById(id);
+    if (!role) {
+      throw new NotFoundException(
+        errorResponse('Role not found', 'ROLE_NOT_FOUND', [
+          `No role found with id: ${id}`,
+        ]),
+      );
+    }
+
+    if (role.isSystem) {
+      throw new ForbiddenException(
+        errorResponse(
+          'System roles cannot be deleted',
+          'SYSTEM_ROLE_PROTECTED',
+          [
+            `Role "${role.name}" (${role.code}) is a core system role and cannot be deleted`,
+          ],
+        ),
+      );
+    }
+
+    const assignedCount = await this.rolesRepository.countAssignedUsers(id);
+    if (assignedCount > 0) {
+      throw new ConflictException(
+        errorResponse(
+          'Cannot delete role assigned to users',
+          'ROLE_ASSIGNED_TO_USERS',
+          [
+            `This role is currently assigned to ${assignedCount} user(s). Revoke all user assignments before deleting.`,
+          ],
+        ),
+      );
+    }
+
+    await this.rolesRepository.delete(id);
+    return { deleted: true };
+  }
+
+  async attachPermissions(
+    roleId: string,
+    permissionIds: string[],
+  ): Promise<RoleView> {
+    await this.getRoleById(roleId);
+
+    const permissions =
+      await this.permissionsRepository.findByIds(permissionIds);
+    if (permissions.length !== permissionIds.length) {
+      throw new BadRequestException(
+        errorResponse(
+          'One or more permission IDs are invalid',
+          'INVALID_PERMISSIONS',
+          ['Ensure all specified permission IDs exist in the database'],
+        ),
+      );
+    }
+
+    await this.rolesRepository.addPermissions(roleId, permissionIds);
+    return this.getRoleById(roleId);
+  }
+
+  async detachPermissions(
+    roleId: string,
+    permissionIds: string[],
+  ): Promise<RoleView> {
+    await this.getRoleById(roleId);
+
+    await this.rolesRepository.removePermissions(roleId, permissionIds);
+    return this.getRoleById(roleId);
+  }
+
+  async assignRoleToUser(
+    dto: AssignUserRoleDto,
+    assignedBy?: string,
+    database: DatabaseClient = this.prisma,
+  ): Promise<UserRoleView> {
+    const [user, role] = await Promise.all([
+      database.user.findUnique({ where: { id: dto.userId } }),
+      this.rolesRepository.findById(dto.roleId, database),
+    ]);
+
+    if (!user) {
+      throw new NotFoundException(
+        errorResponse('User not found', 'USER_NOT_FOUND', [
+          `No user found with id: ${dto.userId}`,
+        ]),
+      );
+    }
+
+    if (!role) {
+      throw new NotFoundException(
+        errorResponse('Role not found', 'ROLE_NOT_FOUND', [
+          `No role found with id: ${dto.roleId}`,
+        ]),
+      );
+    }
+
+    if (!role.isActive) {
+      throw new BadRequestException(
+        errorResponse('Role is inactive', 'ROLE_INACTIVE', [
+          `Cannot assign deactivated role "${role.name}" to users`,
+        ]),
+      );
+    }
+
+    const expiresAt = dto.expiresAt ? new Date(dto.expiresAt) : null;
+    const userRole = await this.rolesRepository.assignRoleToUser(
+      {
+        userId: dto.userId,
+        roleId: dto.roleId,
+        assignedBy: assignedBy ?? null,
+        expiresAt,
+      },
+      database,
+    );
+
+    return mapUserRole(userRole);
+  }
+
+  async assignRoleOnRegistration(
+    params: {
+      userId: string;
+      roleCode?: string;
+      assignedBy?: string;
+    },
+    database: DatabaseClient = this.prisma,
+  ): Promise<UserRoleView> {
+    const roleCode = (params.roleCode || 'CUSTOMER').toUpperCase();
+
+    if (
+      !ALLOWED_REGISTRATION_ROLES.includes(
+        roleCode as (typeof ALLOWED_REGISTRATION_ROLES)[number],
+      )
+    ) {
+      throw new ForbiddenException(
+        errorResponse(
+          'Cannot self-assign privileged role during registration',
+          'PRIVILEGED_ROLE_FORBIDDEN',
+          [
+            `Role "${roleCode}" is not allowed for public self-registration. Allowed roles: ${ALLOWED_REGISTRATION_ROLES.join(
+              ', ',
+            )}`,
+          ],
+        ),
+      );
+    }
+
+    let role = await this.rolesRepository.findByCode(roleCode, database);
+    if (!role && roleCode === 'CUSTOMER') {
+      role = await this.rolesRepository.create(
+        {
+          name: 'Customer',
+          code: 'CUSTOMER',
+          description: 'Standard customer account',
+          isSystem: true,
+          isActive: true,
+        },
+        database,
+      );
+    }
+
+    if (!role) {
+      throw new NotFoundException(
+        errorResponse('Role not found', 'ROLE_NOT_FOUND', [
+          `No role found with code: ${roleCode}`,
+        ]),
+      );
+    }
+
+    if (!role.isActive) {
+      throw new BadRequestException(
+        errorResponse('Role is inactive', 'ROLE_INACTIVE', [
+          `Cannot assign deactivated role "${role.name}" to users`,
+        ]),
+      );
+    }
+
+    const user = await database.user.findUnique({
+      where: { id: params.userId },
+    });
+    if (!user) {
+      throw new NotFoundException(
+        errorResponse('User not found', 'USER_NOT_FOUND', [
+          `No user found with id: ${params.userId}`,
+        ]),
+      );
+    }
+
+    const userRole = await this.rolesRepository.assignRoleToUser(
+      {
+        userId: params.userId,
+        roleId: role.id,
+        assignedBy: params.assignedBy ?? 'SYSTEM_REGISTRATION',
+      },
+      database,
+    );
+
+    return mapUserRole(userRole);
+  }
+
+  async revokeRoleFromUser(
+    dto: RevokeUserRoleDto,
+  ): Promise<{ revoked: boolean }> {
+    await this.rolesRepository.removeRoleFromUser(dto.userId, dto.roleId);
+    return { revoked: true };
+  }
+
+  async getUserRoles(userId: string): Promise<UserRoleView[]> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException(
+        errorResponse('User not found', 'USER_NOT_FOUND', [
+          `No user found with id: ${userId}`,
+        ]),
+      );
+    }
+
+    const userRoles = await this.rolesRepository.findUserRoles(userId);
+    return userRoles.map(mapUserRole);
+  }
+}

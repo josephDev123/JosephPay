@@ -1,125 +1,160 @@
-// import { jest } from '@jest/globals';
-// import { ConflictException, NotFoundException } from '@nestjs/common';
-// import { PrismaService } from '../../lib/prisma/prisma.service.js';
-// import { KycRepository } from '../Kyc/KycRepository.js';
-// import { UserRepository } from './UserRepository.js';
-// import { UserService } from './UserService.js';
+import { jest } from '@jest/globals';
+import { ConflictException } from '@nestjs/common';
+import { PrismaService } from '../../lib/prisma/prisma.service.js';
+import { KycRepository } from '../Kyc/KycRepository.js';
+import { ProfileRepository } from '../Profile/profile.repository.js';
+import { EmailVerificationService } from '../email-verification/email-verification.service.js';
+import { RolesService } from '../Authorization/roles/roles.service.js';
+import { UserRepository } from './UserRepository.js';
+import { UserService } from './UserService.js';
 
-// describe('UserService', () => {
-//   const createdAt = new Date('2026-08-02T00:00:00.000Z');
+describe('UserService', () => {
+  const createdAt = new Date('2026-11-28T12:00:00.000Z');
 
-//   let prisma: jest.Mocked<Pick<PrismaService, '$transaction'>>;
-//   let userRepository: jest.Mocked<Pick<
-//     UserRepository,
-//     'findByEmail' | 'createUser' | 'createWallets' | 'findById'
-//   >>;
-//   let kycRepository: jest.Mocked<Pick<KycRepository, 'createPending'>>;
-//   let service: UserService;
+  let prisma: PrismaService;
+  let userRepository: jest.Mocked<UserRepository>;
+  let kycRepository: jest.Mocked<KycRepository>;
+  let profileRepository: jest.Mocked<ProfileRepository>;
+  let emailVerificationService: jest.Mocked<EmailVerificationService>;
+  let rolesService: jest.Mocked<RolesService>;
+  let service: UserService;
 
-//   beforeEach(() => {
-//     prisma = {
-//       $transaction: jest.fn(async (callback) => callback({} as never)),
-//     };
+  beforeEach(() => {
+    prisma = {
+      $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
+        callback(prisma),
+      ),
+    } as unknown as PrismaService;
 
-//     userRepository = {
-//       findByEmail: jest.fn(),
-//       createUser: jest.fn(),
-//       createWallets: jest.fn(),
-//       findById: jest.fn(),
-//     };
+    userRepository = {
+      findByEmail: jest.fn(),
+      findById: jest.fn(),
+      createUser: jest.fn(),
+      createWallets: jest.fn(),
+      findWalletsByUserId: jest.fn(),
+    } as unknown as jest.Mocked<UserRepository>;
 
-//     kycRepository = {
-//       createPending: jest.fn(),
-//     };
+    kycRepository = {
+      createPending: jest.fn(),
+    } as unknown as jest.Mocked<KycRepository>;
 
-//     service = new UserService(
-//       prisma as never,
-//       userRepository as never,
-//       kycRepository as never,
-//     );
-//   });
+    profileRepository = {
+      createEmpty: jest.fn(),
+    } as unknown as jest.Mocked<ProfileRepository>;
 
-//   it('registers a user and seeds wallet and KYC records atomically', async () => {
-//     userRepository.findByEmail.mockResolvedValue(null);
-//     userRepository.createUser.mockResolvedValue({
-//       id: '7d3a8e2e-4a8f-4a1a-9a3f-6c2f55f1a111',
-//       email: 'user@example.com',
-//       name: 'User Example',
-//       createdAt,
-//       updatedAt: createdAt,
-//     });
-//     kycRepository.createPending.mockResolvedValue({
-//       id: '1d3a8e2e-4a8f-4a1a-9a3f-6c2f55f1a222',
-//       userId: '7d3a8e2e-4a8f-4a1a-9a3f-6c2f55f1a111',
-//       status: 'PENDING',
-//       submittedData: null,
-//       reviewNote: null,
-//       reviewedAt: null,
-//       createdAt,
-//       updatedAt: createdAt,
-//     });
-//     userRepository.createWallets.mockResolvedValue([
-//       {
-//         id: '2d3a8e2e-4a8f-4a1a-9a3f-6c2f55f1a333',
-//         userId: '7d3a8e2e-4a8f-4a1a-9a3f-6c2f55f1a111',
-//         currency: 'NGN',
-//         balance: 0n,
-//         createdAt,
-//         updatedAt: createdAt,
-//       },
-//       {
-//         id: '3d3a8e2e-4a8f-4a1a-9a3f-6c2f55f1a444',
-//         userId: '7d3a8e2e-4a8f-4a1a-9a3f-6c2f55f1a111',
-//         currency: 'USD',
-//         balance: 0n,
-//         createdAt,
-//         updatedAt: createdAt,
-//       },
-//     ]);
+    emailVerificationService = {
+      createVerification: jest.fn(),
+      sendVerificationEmail: jest.fn(),
+      verifyEmail: jest.fn(),
+      resendVerification: jest.fn(),
+    } as unknown as jest.Mocked<EmailVerificationService>;
 
-//     const result = await service.register({
-//       email: 'user@example.com',
-//       name: 'User Example',
-//     });
+    rolesService = {
+      assignRoleOnRegistration: jest.fn(),
+    } as unknown as jest.Mocked<RolesService>;
 
-//     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-//     expect(userRepository.findByEmail).toHaveBeenCalledWith(
-//       'user@example.com',
-//       expect.anything(),
-//     );
-//     expect(userRepository.createWallets).toHaveBeenCalledWith(
-//       expect.anything(),
-//       '7d3a8e2e-4a8f-4a1a-9a3f-6c2f55f1a111',
-//     );
-//     expect(result.wallets).toEqual([
-//       expect.objectContaining({ currency: 'NGN', balance: '0' }),
-//       expect.objectContaining({ currency: 'USD', balance: '0' }),
-//     ]);
-//     expect(result.kyc?.status).toBe('PENDING');
-//   });
+    service = new UserService(
+      prisma,
+      userRepository,
+      kycRepository,
+      profileRepository,
+      emailVerificationService,
+      rolesService,
+    );
+  });
 
-//   it('rejects duplicate emails', async () => {
-//     userRepository.findByEmail.mockResolvedValue({
-//       id: 'existing',
-//       email: 'user@example.com',
-//       name: 'Existing',
-//       createdAt,
-//       updatedAt: createdAt,
-//     });
+  describe('register', () => {
+    it('creates user, profile, kyc, wallets, verification, and assigns role in transaction', async () => {
+      userRepository.findByEmail.mockResolvedValue(null);
+      userRepository.createUser.mockResolvedValue({
+        id: 'u-1',
+        email: 'john@example.com',
+        firstName: 'John',
+        lastName: 'Doe',
+        middleName: 'M',
+        emailVerifiedAt: null,
+        createdAt,
+        updatedAt: createdAt,
+      });
 
-//     await expect(
-//       service.register({
-//         email: 'user@example.com',
-//         name: 'User Example',
-//       }),
-//     ).rejects.toBeInstanceOf(ConflictException);
-//   });
+      profileRepository.createEmpty.mockResolvedValue({
+        id: 'prof-1',
+        userId: 'u-1',
+        createdAt,
+        updatedAt: createdAt,
+      } as never);
 
-//   it('fails when the user cannot be found', async () => {
-//     userRepository.findById.mockResolvedValue(null);
+      kycRepository.createPending.mockResolvedValue({
+        id: 'kyc-1',
+        userId: 'u-1',
+        status: 'PENDING',
+        documentType: 'BVN',
+        createdAt,
+        updatedAt: createdAt,
+      } as never);
 
-//     await expect(service.getProfile('7d3a8e2e-4a8f-4a1a-9a3f-6c2f55f1a111')).rejects.toBeInstanceOf(
-//       NotFoundException,
-//     );
-//   });
-// });
+      userRepository.createWallets.mockResolvedValue({
+        id: 'w-1',
+        userId: 'u-1',
+        status: 'ACTIVE',
+        createdAt,
+        updatedAt: createdAt,
+        balances: [],
+      } as never);
+
+      emailVerificationService.createVerification.mockResolvedValue('123456');
+      emailVerificationService.sendVerificationEmail.mockResolvedValue(
+        undefined as never,
+      );
+
+      rolesService.assignRoleOnRegistration.mockResolvedValue({
+        id: 'ur-1',
+        userId: 'u-1',
+        roleId: 'r-customer',
+        roleName: 'Customer',
+        roleCode: 'CUSTOMER',
+        assignedBy: 'SYSTEM_REGISTRATION',
+        assignedAt: createdAt,
+        expiresAt: null,
+      });
+
+      const result = await service.register({
+        email: 'john@example.com',
+        password: 'password123',
+        firstName: 'John',
+        lastName: 'Doe',
+        middleName: 'M',
+      });
+
+      expect(result.id).toBe('u-1');
+      expect(result.roles).toHaveLength(1);
+      expect(result.roles[0].roleCode).toBe('CUSTOMER');
+      expect(rolesService.assignRoleOnRegistration).toHaveBeenCalledWith(
+        {
+          userId: 'u-1',
+          roleCode: 'CUSTOMER',
+          assignedBy: 'SYSTEM_REGISTRATION',
+        },
+        prisma,
+      );
+    });
+
+    it('throws ConflictException if email is already taken', async () => {
+      userRepository.findByEmail.mockResolvedValue({
+        id: 'u-existing',
+      } as never);
+
+      await expect(
+        service.register({
+          email: 'john@example.com',
+          password: 'password123',
+          firstName: 'John',
+          lastName: 'Doe',
+          middleName: 'M',
+        }),
+      ).rejects.toThrow(ConflictException);
+
+      expect(rolesService.assignRoleOnRegistration).not.toHaveBeenCalled();
+    });
+  });
+});

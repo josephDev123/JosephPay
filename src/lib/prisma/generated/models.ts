@@ -8,10 +8,14 @@
  *
  * 🟢 You can import this file directly.
  */
+export type * from './models/RolePermission.js'
+export type * from './models/Role.js'
+export type * from './models/UserRole.js'
 export type * from './models/EmailVerification.js'
 export type * from './models/Kyc.js'
 export type * from './models/LedgerAccount.js'
 export type * from './models/LedgerEntry.js'
+export type * from './models/Permission.js'
 export type * from './models/Profile.js'
 export type * from './models/Transaction.js'
 export type * from './models/User.js'

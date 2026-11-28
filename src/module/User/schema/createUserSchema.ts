@@ -7,6 +7,7 @@ export const createUserSchema = z.object({
   firstName: z.string().min(1).max(50),
   lastName: z.string().min(1).max(50),
   middleName: z.string().min(1).max(50),
+  roleCode: z.string().trim().min(2).max(50).toUpperCase().optional(),
 });
 
 export type CreateUserInput = z.infer<typeof createUserSchema>;
