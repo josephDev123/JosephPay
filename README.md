@@ -21,6 +21,11 @@ Production-oriented JosephPay fintech backend built with NestJS, TypeScript, Pos
 Implemented API areas include:
 
 - User registration and authenticated profile retrieval
+- Automatic default role assignment on user registration (`CUSTOMER`) with support for optional self-registration roles (`MERCHANT`)
+- Role-based Access Control (RBAC) with Roles and Permissions CRUD
+- Granular permission attaching, detaching, and role-permission syncing
+- User role assignment and revocation with expiration tracking and audit trails
+- System role protections preventing deletion or modification of core platform roles
 - Login with access and refresh tokens stored in HTTP-only cookies
 - Email verification and verification-email resend
 - User profile retrieval
@@ -49,6 +54,7 @@ src/
 ├── lib/prisma/          Prisma schema, migrations, and database service
 ├── module/
 │   ├── Auth/
+│   ├── Authorization/
 │   ├── Kyc/
 │   ├── Profile/
 │   ├── User/
@@ -226,6 +232,21 @@ Current routes include:
 | KYC      | POST   | `/api/v1/kyc/:userId`               | Required       |
 | KYC      | GET    | `/api/v1/kyc/:userId`               | Required       |
 | KYC      | PATCH  | `/api/v1/kyc/:userId/review`        | Required       |
+| Roles    | POST   | `/api/v1/roles`                     | Required       |
+| Roles    | GET    | `/api/v1/roles`                     | Required       |
+| Roles    | GET    | `/api/v1/roles/:id`                 | Required       |
+| Roles    | PATCH  | `/api/v1/roles/:id`                 | Required       |
+| Roles    | DELETE | `/api/v1/roles/:id`                 | Required       |
+| Roles    | POST   | `/api/v1/roles/:id/permissions`     | Required       |
+| Roles    | DELETE | `/api/v1/roles/:id/permissions`     | Required       |
+| Roles    | POST   | `/api/v1/roles/assign-user`         | Required       |
+| Roles    | POST   | `/api/v1/roles/revoke-user`         | Required       |
+| Roles    | GET    | `/api/v1/roles/users/:userId`       | Required       |
+| Permissions | POST | `/api/v1/permissions`             | Required       |
+| Permissions | GET  | `/api/v1/permissions`             | Required       |
+| Permissions | GET  | `/api/v1/permissions/:id`         | Required       |
+| Permissions | PATCH| `/api/v1/permissions/:id`         | Required       |
+| Permissions | DELETE| `/api/v1/permissions/:id`        | Required       |
 
 Successful responses follow this shape:
 
@@ -249,6 +270,26 @@ Errors follow this shape:
 ```
 
 Authentication cookies are HTTP-only. Swagger is configured to send credentials when testing protected endpoints.
+
+### Role-Based Access Control (RBAC)
+
+The platform provides fine-grained authorization using double-entry decoupled roles and permissions:
+
+- **Permissions**: Defined as `resource:action` (e.g. `users:create`, `transfers:read`, `settlements:approve`).
+- **Roles**: Groups of permissions (e.g. `CUSTOMER`, `MERCHANT`, `SUPPORT`, `FINANCE_OFFICER`, `ADMIN`, `SUPER_ADMIN`).
+- **System Role Safeguards**: Roles flagged with `isSystem: true` are core platform roles and cannot be deleted or have their unique code altered via the API.
+- **Assignment Integrity**: A custom role cannot be deleted if active users are currently assigned to it.
+- **User Registration**: New users are automatically assigned the default `CUSTOMER` role upon registration inside an atomic database transaction. Public self-registration allows specifying an optional non-privileged role (such as `MERCHANT`), while attempts to self-assign administrative roles (`ADMIN`, `SUPER_ADMIN`, `SUPPORT`, etc.) are rejected with `403 Forbidden`.
+
+Example user role assignment request (`POST /api/v1/roles/assign-user`):
+
+```json
+{
+  "userId": "4b0ebf08-1c4c-4a7d-8b0a-9f4d42c1f4bc",
+  "roleId": "c2d1f7f5-7f87-45ed-86d1-4f3f6a5c4e01",
+  "expiresAt": "2027-12-31T23:59:59.000Z"
+}
+```
 
 ### Wallet accounts
 

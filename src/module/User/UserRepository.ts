@@ -3,11 +3,12 @@ import {
   Prisma,
   type Kyc,
   PrismaClient,
+  type Role,
+  type UserRole,
   Wallet,
   WalletBalance,
 } from '../../lib/prisma/generated/client.js';
 import { PrismaService } from '../../lib/prisma/prisma.service.js';
-import { type SupportedCurrency } from '../../shared/constants/currencies.js';
 import { WalletRepository } from '../Wallet/walletRepository.js';
 import type { ProfileRecord } from '../Profile/mappers/profile.mapper.js';
 import type { UserRecord } from './mappers/user.mapper.js';
@@ -46,6 +47,7 @@ export class UserRepository {
         wallet: { include: { balances: { include: { ledgerAccount: true } } } },
         kyc: true,
         profile: true,
+        userRole: { include: { role: true } },
       } as never,
     }) as unknown as Promise<
       | (UserRecord & {
@@ -56,6 +58,7 @@ export class UserRepository {
             | null;
           kyc: Kyc | null;
           profile: ProfileRecord | null;
+          userRole: (UserRole & { role: Role | null })[];
         })
       | null
     >;
@@ -98,9 +101,8 @@ export class UserRepository {
 
   upsertWalletBalance(
     userId: string,
-    currency: SupportedCurrency,
-    balance: bigint,
+    database: DatabaseClient = this.prisma,
   ) {
-    return this.walletRepository.upsertWalletBalance(userId, currency, balance);
+    return this.walletRepository.createWallets(userId, database);
   }
 }

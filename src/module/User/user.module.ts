@@ -8,9 +8,10 @@ import { WalletRepository } from '../Wallet/walletRepository.js';
 import { EmailVerificationRepository } from '../email-verification/email-verification.repository.js';
 import { EmailVerificationService } from '../email-verification/email-verification.service.js';
 import { MailModule } from '../../shared/mail/mail.module.js';
+import { AuthorizationModule } from '../Authorization/authorization.module.js';
 
 @Module({
-  imports: [KycModule, ProfileModule, MailModule],
+  imports: [KycModule, ProfileModule, MailModule, AuthorizationModule],
   controllers: [UserController],
   providers: [
     UserService,
