@@ -3,6 +3,7 @@ import {
   Prisma,
   PrismaClient,
   type Kyc,
+  type LedgerAccount,
   type Wallet,
   type WalletBalance,
 } from '../../lib/prisma/generated/client.js';
@@ -22,14 +23,18 @@ export class AuthRepository {
         email,
       },
       include: {
-        wallet: { include: { balances: true } },
+        wallet: { include: { balances: { include: { ledgerAccount: true } } } },
         kyc: true,
         profile: true,
       } as never,
     }) as unknown as Promise<
       | (UserRecord & {
           passwordHash: string | null;
-          wallet: (Wallet & { balances: WalletBalance[] }) | null;
+          wallet:
+            | (Wallet & {
+                balances: (WalletBalance & { ledgerAccount: LedgerAccount })[];
+              })
+            | null;
           kyc: Kyc | null;
           profile: ProfileRecord | null;
         })

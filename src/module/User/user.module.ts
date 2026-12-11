@@ -9,6 +9,8 @@ import { EmailVerificationRepository } from '../email-verification/email-verific
 import { EmailVerificationService } from '../email-verification/email-verification.service.js';
 import { MailModule } from '../../shared/mail/mail.module.js';
 import { AuthorizationModule } from '../Authorization/authorization.module.js';
+import { JwtAuth } from '../jwtAuth/jwtAuthService.js';
+import { EmailVerificationMailer } from './verify.user.mail.provider.js';
 
 @Module({
   imports: [KycModule, ProfileModule, MailModule, AuthorizationModule],
@@ -19,6 +21,7 @@ import { AuthorizationModule } from '../Authorization/authorization.module.js';
     WalletRepository,
     EmailVerificationRepository,
     EmailVerificationService,
+    EmailVerificationMailer,
   ],
   exports: [UserService, UserRepository],
 })

@@ -38,7 +38,7 @@ export class UserRepository {
     });
   }
 
-  findById(database: DatabaseClient, id: string) {
+  findById(id: string, database: DatabaseClient = this.prisma) {
     return database.user.findUnique({
       where: {
         id,
@@ -53,7 +53,9 @@ export class UserRepository {
       | (UserRecord & {
           wallet:
             | (Wallet & {
-                balances: (WalletBalance & { ledgerAccount: { accountNumber: string | null } })[];
+                balances: (WalletBalance & {
+                  ledgerAccount: { accountNumber: string | null };
+                })[];
               })
             | null;
           kyc: Kyc | null;
@@ -84,25 +86,41 @@ export class UserRepository {
     return this.walletRepository.findWalletsByUserId(userId);
   }
 
-  markEmailVerified(
+  // markEmailVerified(
+  //   database: DatabaseClient,
+  //   userId: string,
+  //   emailVerifiedAt: Date,
+  // ) {
+  //   return database.user.update({
+  //     where: {
+  //       id: userId,
+  //     },
+  //     data: {
+  //       emailVerifiedAt,
+  //     } as never,
+  //   }) as unknown as Promise<UserRecord>;
+  // }
+
+  async markEmailVerified(
     database: DatabaseClient,
     userId: string,
+    email: string,
     emailVerifiedAt: Date,
-  ) {
-    return database.user.update({
+  ): Promise<boolean> {
+    const result = await database.user.updateMany({
       where: {
         id: userId,
+        email: email.trim().toLowerCase(),
       },
       data: {
         emailVerifiedAt,
-      } as never,
-    }) as unknown as Promise<UserRecord>;
+      },
+    });
+
+    return result.count > 0;
   }
 
-  upsertWalletBalance(
-    userId: string,
-    database: DatabaseClient = this.prisma,
-  ) {
+  upsertWalletBalance(userId: string, database: DatabaseClient = this.prisma) {
     return this.walletRepository.createWallets(userId, database);
   }
 }

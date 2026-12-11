@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Currency } from 'src/lib/prisma/generated/enums.js';
+import { Currency } from '../../../lib/prisma/generated/enums.js';
 
 export const CreateWalletSchema = z.object({
   userId: z.uuid(),

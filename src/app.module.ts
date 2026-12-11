@@ -16,11 +16,18 @@ import { WalletFundingModule } from './module/WalletFunding/wallet-funding.modul
 import { WebhookModule } from './module/Webhook/webhook.module.js';
 import { LedgerAccountModule } from './module/ledgerAccount/ledger-account.module.js';
 import { AuthorizationModule } from './module/Authorization/authorization.module.js';
-// import { ClientsModule, Transport } from '@nestjs/microservices';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { HttpExceptionHandler } from './shared/exception/HttpExceptionHandler.js';
 import { AuthGuard } from './shared/guards/auth.guard.js';
 import { getAppConfig } from './shared/lib/app-config.js';
+import { AuthenticationModule } from '@nestjs/authentication';
+import {
+  FileTemplateEngine,
+  LogMailTransport,
+  MailModule,
+  ResendTransport,
+} from '@nestjs/mail';
+import { join } from 'node:path';
 
 @Module({
   imports: [
@@ -30,7 +37,29 @@ import { getAppConfig } from './shared/lib/app-config.js';
       validate: Envalidate,
     }),
 
-  
+    MailModule.forRootAsync({
+      useFactory: () => ({
+        transport: process.env.RESEND_API_KEY
+          ? new ResendTransport({ apiKey: process.env.RESEND_API_KEY })
+          : new LogMailTransport(),
+        templates: new FileTemplateEngine({
+          dir: join(import.meta.dirname, 'shared/mail/templates'),
+        }),
+        from: `Accounts <${process.env.RESEND_FROM_EMAIL}>`,
+      }),
+    }),
+
+    AuthenticationModule.forRootAsync({
+      useFactory: () => ({
+        accessToken: {
+          key: process.env.JWT_SECRET!,
+          issuer: process.env.ISSUER!,
+          audience: process.env.AUDIENCE!,
+          ttl: process.env.JWT_ACCESS_TTL! as never,
+        },
+        emailVerification: { url: `${process.env.APP_URL}/verify-email` },
+      }),
+    }),
 
     PrismaModule,
     KycModule,
@@ -53,10 +82,10 @@ import { getAppConfig } from './shared/lib/app-config.js';
       provide: APP_FILTER,
       useClass: HttpExceptionHandler,
     },
-    {
-      provide: APP_GUARD,
-      useClass: AuthGuard,
-    },
+    // {
+    //   provide: APP_GUARD,
+    //   useClass: AuthGuard,
+    // },
   ],
 })
 export class AppModule {}

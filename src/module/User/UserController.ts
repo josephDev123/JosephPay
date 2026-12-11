@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Post, Req } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  Get,
+  HttpCode,
+  Post,
+  Req,
+} from '@nestjs/common';
 import {
   ApiBody,
   ApiCreatedResponse,
@@ -23,13 +32,24 @@ import {
   VerificationEmailResponseDto,
   VerifyEmailRequestDto,
 } from '../../docs/swagger.models.js';
-import { Public } from '../../shared/decorators/auth.public.decorator.js';
+// import { Public } from '../../shared/decorators/auth.public.decorator.js';
+import {
+  Public,
+  TokenService,
+  EmailVerificationService,
+  CurrentUser,
+} from '@nestjs/authentication';
 import { type Request } from 'express';
+import type { UserWithRelations } from './mappers/user.mapper.js';
 
 @ApiTags('Users')
 @Controller('api/v1/users')
 export class UserController {
-  constructor(private readonly userService: UserService) {}
+  constructor(
+    private readonly userService: UserService,
+    private readonly tokenService: TokenService,
+    private readonly emailVerificationService: EmailVerificationService,
+  ) {}
 
   @Public()
   @Post()
@@ -44,47 +64,47 @@ export class UserController {
     @Body(new ZodValidationPipe(createUserSchema)) body: CreateUserDto,
   ) {
     const user = await this.userService.register(body);
-
+    await this.emailVerificationService.send(user);
     return successResponse(
       'User registered successfully. Check your email for the OTP.',
       user,
     );
   }
 
-  @Public()
-  @Post('verify-email')
-  @ApiOperation({ summary: 'Verify a newly registered user email address' })
-  @ApiBody({
-    type: VerifyEmailRequestDto,
-  })
-  @ApiOkResponse({
-    type: UserProfileResponseDto,
-  })
-  async verifyEmail(
-    @Body(new ZodValidationPipe(verifyEmailSchema)) body: VerifyEmailDto,
-  ) {
-    const user = await this.userService.verifyEmail(body);
+  // @Public()
+  // @Post('verify-email')
+  // @ApiOperation({ summary: 'Verify a newly registered user email address' })
+  // @ApiBody({
+  //   type: VerifyEmailRequestDto,
+  // })
+  // @ApiOkResponse({
+  //   type: UserProfileResponseDto,
+  // })
+  // async verifyEmail(
+  //   @Body(new ZodValidationPipe(verifyEmailSchema)) body: VerifyEmailDto,
+  // ) {
+  //   const user = await this.userService.verifyEmail(body);
 
-    return successResponse('Email verified successfully', user);
-  }
+  //   return successResponse('Email verified successfully', user);
+  // }
 
-  @Public()
-  @Post('resend-verification')
-  @ApiOperation({ summary: 'Resend the email verification OTP' })
-  @ApiBody({
-    type: ResendVerificationRequestDto,
-  })
-  @ApiOkResponse({
-    type: VerificationEmailResponseDto,
-  })
-  async resendVerification(
-    @Body(new ZodValidationPipe(resendVerificationSchema))
-    body: ResendVerificationDto,
-  ) {
-    const result = await this.userService.resendVerification(body);
+  // @Public()
+  // @Post('resend-verification')
+  // @ApiOperation({ summary: 'Resend the email verification OTP' })
+  // @ApiBody({
+  //   type: ResendVerificationRequestDto,
+  // })
+  // @ApiOkResponse({
+  //   type: VerificationEmailResponseDto,
+  // })
+  // async resendVerification(
+  //   @Body(new ZodValidationPipe(resendVerificationSchema))
+  //   body: ResendVerificationDto,
+  // ) {
+  //   const result = await this.userService.resendVerification(body);
 
-    return successResponse('Verification email sent successfully', result);
-  }
+  //   return successResponse('Verification email sent successfully', result);
+  // }
 
   @Get()
   @ApiCookieAuth('cookieAuth')
@@ -97,5 +117,33 @@ export class UserController {
     const user = await this.userService.getProfile(id);
 
     return successResponse('User profile fetched successfully', user);
+  }
+
+  @Public()
+  @Post('refresh')
+  @HttpCode(200)
+  refresh(@Body('refreshToken') refreshToken: string) {
+    return this.tokenService.refresh(refreshToken);
+  }
+
+  @Public()
+  @Post('verify')
+  @HttpCode(200)
+  async verify(@Body('token') token: string) {
+    const verified = await this.emailVerificationService.verify(token);
+    if (!verified) {
+      throw new BadRequestException('Invalid or expired link');
+    }
+    return { email: verified.email, emailVerified: true };
+  }
+
+  // "Send the link again", to the signed-in customer's current address.
+  @Post('verification')
+  @HttpCode(202)
+  async resend(@CurrentUser() user: UserWithRelations) {
+    if (user.emailVerifiedAt) {
+      throw new ConflictException('Email address already verified');
+    }
+    await this.emailVerificationService.send(user);
   }
 }
