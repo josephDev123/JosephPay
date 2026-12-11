@@ -4,7 +4,11 @@ import {
   LedgerAccountOwnerType,
   LedgerAccountType,
 } from '../../lib/prisma/generated/enums.js';
-import type { Wallet, WalletBalance } from '../../lib/prisma/generated/client.js';
+import type {
+  LedgerAccount,
+  Wallet,
+  WalletBalance,
+} from '../../lib/prisma/generated/client.js';
 import { PrismaService } from '../../lib/prisma/prisma.service.js';
 import {
   SUPPORTED_CURRENCIES,
@@ -57,7 +61,13 @@ export class WalletRepository {
         },
       },
       include: { balances: { include: { ledgerAccount: true } } },
-    }) as unknown as Promise<Wallet & { balances: WalletBalance[] }>;
+    }) as unknown as Promise<
+      Wallet & {
+        balances: (WalletBalance & {
+          ledgerAccount: LedgerAccount;
+        })[];
+      }
+    >;
   }
 
   async findWalletsByUserId(userId: string) {

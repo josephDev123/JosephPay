@@ -8,15 +8,20 @@ import { loginSchema } from './schema/loginSchema.js';
 import type { LoginDto } from './dto/login.dto.js';
 import { AuthLoginRequestDto } from '../../docs/swagger.models.js';
 import type { Response } from 'express';
-import type { AuthLoginResult } from './AuthService.js';
-import { Public } from '../../shared/decorators/auth.public.decorator.js';
+// import { Public } from '../../shared/decorators/auth.public.decorator.js';
+import { TokenService, Public } from '@nestjs/authentication';
+import { HttpAdapterHost } from '@nestjs/core';
 
+@Public()
 @ApiTags('Auth')
 @Controller('api/v1/auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly jwtTokenProvider: TokenService,
+    private readonly adapterHost: HttpAdapterHost,
+  ) {}
 
-  @Public()
   @Post('login')
   @ApiOperation({ summary: 'Authenticate a user' })
   @ApiBody({
@@ -26,31 +31,38 @@ export class AuthController {
     type: AuthLoginResponseDto,
   })
   async login(
-    @Body(new ZodValidationPipe(loginSchema)) body: LoginDto,
+    @Body(new ZodValidationPipe(loginSchema))
+    body: LoginDto,
     @Res({ passthrough: true }) response: Response,
   ) {
     const result = await this.authService.login(body);
-    setAuthCookies(response, result.tokens);
+    const token = await this.jwtTokenProvider.issue(result.id, {
+      method: 'password',
+      claims: { amr: ['pwd'] },
+    });
 
-    return successResponse('Login successful', result.user);
+    const cookieOption = {
+      signed: true,
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax' as const,
+      maxAge: 60 * 15,
+    };
+
+    this.adapterHost.httpAdapter.setCookie(
+      Res,
+      'accessToken',
+      token.accessToken,
+      cookieOption,
+    );
+
+    this.adapterHost.httpAdapter.setCookie(
+      Res,
+      'refreshToken',
+      token.refreshToken,
+      cookieOption,
+    );
+
+    return successResponse('Login successful', result);
   }
-}
-
-function setAuthCookies(response: Response, tokens: AuthLoginResult['tokens']) {
-  const cookieOptions = {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax' as const,
-    path: '/',
-  };
-
-  response.cookie('access_token', tokens.accessToken, {
-    ...cookieOptions,
-    maxAge: tokens.accessTokenExpiresIn * 1000,
-  });
-
-  response.cookie('refresh_token', tokens.refreshToken, {
-    ...cookieOptions,
-    maxAge: tokens.refreshTokenExpiresIn * 1000,
-  });
 }

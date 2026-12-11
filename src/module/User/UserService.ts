@@ -37,7 +37,7 @@ type RegistrationResult = {
   kyc: Kyc;
   wallet: Wallet & { balances: WalletBalance[] };
   roles: UserRoleView[];
-  verificationOtp: string;
+  // verificationOtp: string;
 };
 
 @Injectable()
@@ -52,6 +52,7 @@ export class UserService {
   ) {}
 
   async register(input: CreateUserDto): Promise<UserProfileView> {
+    console.log('registering ...');
     try {
       const passwordHash = await hashPassword(input.password);
 
@@ -86,12 +87,12 @@ export class UserService {
           database,
           user.id,
         );
-        const verificationOtp =
-          await this.emailVerificationService.createVerification(database, {
-            id: user.id,
-            email: user.email,
-            firstName: user.firstName,
-          });
+        // const verificationOtp =
+        //   await this.emailVerificationService.createVerification(database, {
+        //     id: user.id,
+        //     email: user.email,
+        //     firstName: user.firstName,
+        //   });
 
         const assignedRole = await this.rolesService.assignRoleOnRegistration(
           {
@@ -108,18 +109,18 @@ export class UserService {
           kyc,
           wallet: wallets,
           roles: [assignedRole],
-          verificationOtp,
+          // verificationOtp,
         } satisfies RegistrationResult;
       });
 
-      await this.emailVerificationService.sendVerificationEmail(
-        {
-          id: result.user.id,
-          email: result.user.email,
-          firstName: result.user.firstName,
-        },
-        result.verificationOtp,
-      );
+      // await this.emailVerificationService.sendVerificationEmail(
+      //   {
+      //     id: result.user.id,
+      //     email: result.user.email,
+      //     firstName: result.user.firstName,
+      //   },
+      //   result.verificationOtp,
+      // );
 
       return mapUserProfile({
         ...result.user,
@@ -146,17 +147,17 @@ export class UserService {
     }
   }
 
-  async verifyEmail(input: VerifyEmailDto): Promise<UserProfileView> {
-    return this.emailVerificationService.verifyEmail(input);
-  }
+  // async verifyEmail(input: VerifyEmailDto): Promise<UserProfileView> {
+  //   return this.emailVerificationService.verifyEmail(input);
+  // }
 
-  async resendVerification(
-    input: ResendVerificationDto,
-  ): Promise<{ email: string }> {
-    return this.emailVerificationService.resendVerification({
-      email: input.email,
-    });
-  }
+  // async resendVerification(
+  //   input: ResendVerificationDto,
+  // ): Promise<{ email: string }> {
+  //   return this.emailVerificationService.resendVerification({
+  //     email: input.email,
+  //   });
+  // }
 
   async getProfile(id: string | undefined): Promise<UserProfileView> {
     if (!id) {
@@ -164,7 +165,7 @@ export class UserService {
         errorResponse('User authentication is required', 'UNAUTHORIZED'),
       );
     }
-    const user = await this.userRepository.findById(this.prisma, id);
+    const user = await this.userRepository.findById(id, this.prisma);
 
     if (!user) {
       throw new NotFoundException(

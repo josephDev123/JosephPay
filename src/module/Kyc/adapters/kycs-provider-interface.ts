@@ -1,5 +1,6 @@
 import { SubmitKycDto } from '../dto/submit-kyc.dto.js';
-import { Kyc as KycType } from 'src/lib/prisma/generated/client.js';
+// import { Kyc as KycType } from '../lib/prisma/generated/client.js';
+import { Kyc as KycType } from '../../../lib/prisma/generated/client.js';
 
 export type KycIdentityType = Omit<
   KycType,

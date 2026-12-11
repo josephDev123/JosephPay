@@ -1,9 +1,6 @@
 import type {
   Kyc,
   LedgerAccount,
-  Role,
-  User,
-  UserRole,
   Wallet,
   WalletBalance,
 } from '../../../lib/prisma/generated/client.js';
@@ -74,7 +71,9 @@ export interface UserProfileView extends UserView {
 }
 
 export function mapWallet(
-  wallet: WalletBalance & { ledgerAccount: Pick<LedgerAccount, 'accountNumber'> },
+  wallet: WalletBalance & {
+    ledgerAccount: Pick<LedgerAccount, 'accountNumber'>;
+  },
 ): WalletView {
   return {
     id: wallet.id,
@@ -138,8 +137,14 @@ type UserRoleItem = {
   } | null;
 };
 
-type UserWithRelations = UserRecord & {
-  wallet: (Wallet & { balances: WalletBalance[] }) | null;
+export type UserWithRelations = UserRecord & {
+  wallet:
+    | (Wallet & {
+        balances: (WalletBalance & {
+          ledgerAccount: Pick<LedgerAccount, 'accountNumber'>;
+        })[];
+      })
+    | null;
   kyc: Kyc | null;
   profile?: ProfileRecord | null;
   userRole?: UserRoleItem[];

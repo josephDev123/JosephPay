@@ -81,8 +81,8 @@ export class EmailVerificationService {
 
     if (user.emailVerifiedAt) {
       const verifiedUser = await this.userRepository.findById(
-        this.prisma,
         user.id,
+        this.prisma,
       );
 
       if (!verifiedUser) {
@@ -150,12 +150,17 @@ export class EmailVerificationService {
         );
       }
 
-      await this.userRepository.markEmailVerified(database, user.id, now);
+      await this.userRepository.markEmailVerified(
+        database,
+        user.id,
+        user.email,
+        now,
+      );
       await this.emailVerificationRepository.deleteByUserId(database, user.id);
 
       const verifiedUser = await this.userRepository.findById(
-        database,
         user.id,
+        database,
       );
 
       if (!verifiedUser) {
