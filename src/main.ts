@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { setupSwagger } from './docs/swagger.js';
@@ -6,6 +7,10 @@ import cookieParser from 'cookie-parser';
 import { ConfigService } from '@nestjs/config';
 
 async function bootstrap() {
+  const cookieSecret = process.env.COOKIE_SECRET!;
+  if (!cookieSecret) {
+    throw new Error('COOKIE_SECRET must be configured before starting the app');
+  }
   const app = await NestFactory.create(AppModule, {
     rawBody: true,
     logger: new ConsoleLogger({
@@ -13,7 +18,7 @@ async function bootstrap() {
     }),
 
     cookies: {
-      secret: process.env.COOKIE_SECRET,
+      secret: cookieSecret,
     },
   });
   app.enableCors();

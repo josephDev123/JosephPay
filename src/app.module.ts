@@ -16,9 +16,8 @@ import { WalletFundingModule } from './module/WalletFunding/wallet-funding.modul
 import { WebhookModule } from './module/Webhook/webhook.module.js';
 import { LedgerAccountModule } from './module/ledgerAccount/ledger-account.module.js';
 import { AuthorizationModule } from './module/Authorization/authorization.module.js';
-import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { APP_FILTER } from '@nestjs/core';
 import { HttpExceptionHandler } from './shared/exception/HttpExceptionHandler.js';
-import { AuthGuard } from './shared/guards/auth.guard.js';
 import { getAppConfig } from './shared/lib/app-config.js';
 import { AuthenticationModule } from '@nestjs/authentication';
 import {
@@ -82,10 +81,6 @@ import { join } from 'node:path';
       provide: APP_FILTER,
       useClass: HttpExceptionHandler,
     },
-    // {
-    //   provide: APP_GUARD,
-    //   useClass: AuthGuard,
-    // },
   ],
 })
 export class AppModule {}

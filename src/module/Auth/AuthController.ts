@@ -8,7 +8,6 @@ import { loginSchema } from './schema/loginSchema.js';
 import type { LoginDto } from './dto/login.dto.js';
 import { AuthLoginRequestDto } from '../../docs/swagger.models.js';
 import type { Response } from 'express';
-// import { Public } from '../../shared/decorators/auth.public.decorator.js';
 import { TokenService, Public } from '@nestjs/authentication';
 import { HttpAdapterHost } from '@nestjs/core';
 
@@ -50,14 +49,14 @@ export class AuthController {
     };
 
     this.adapterHost.httpAdapter.setCookie(
-      Res,
+      response,
       'accessToken',
       token.accessToken,
       cookieOption,
     );
 
     this.adapterHost.httpAdapter.setCookie(
-      Res,
+      response,
       'refreshToken',
       token.refreshToken,
       cookieOption,

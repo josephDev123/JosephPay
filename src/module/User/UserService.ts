@@ -7,7 +7,6 @@ import {
 import {
   Prisma,
   type Kyc,
-  type User,
   type Wallet,
   type WalletBalance,
 } from '../../lib/prisma/generated/client.js';
@@ -25,9 +24,6 @@ import {
 import { UserRepository } from './UserRepository.js';
 import type { CreateUserDto } from './dto/create-user.dto.js';
 import type { ProfileRecord } from '../Profile/mappers/profile.mapper.js';
-import { EmailVerificationService } from '../email-verification/email-verification.service.js';
-import type { VerifyEmailDto } from './dto/verify-email.dto.js';
-import type { ResendVerificationDto } from './dto/resend-verification.dto.js';
 import { RolesService } from '../Authorization/roles/roles.service.js';
 import type { UserRoleView } from '../Authorization/roles/types/role.types.js';
 
@@ -47,7 +43,6 @@ export class UserService {
     private readonly userRepository: UserRepository,
     private readonly kycRepository: KycRepository,
     private readonly profileRepository: ProfileRepository,
-    private readonly emailVerificationService: EmailVerificationService,
     private readonly rolesService: RolesService,
   ) {}
 
@@ -87,12 +82,6 @@ export class UserService {
           database,
           user.id,
         );
-        // const verificationOtp =
-        //   await this.emailVerificationService.createVerification(database, {
-        //     id: user.id,
-        //     email: user.email,
-        //     firstName: user.firstName,
-        //   });
 
         const assignedRole = await this.rolesService.assignRoleOnRegistration(
           {

@@ -17,22 +17,13 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { successResponse } from '../../shared/http/api-response.js';
-import { ZodValidationPipe } from '../../shared/pipes/zod-validation.pipe.js';
 import { UserService } from './UserService.js';
 import type { CreateUserDto } from './dto/create-user.dto.js';
 import { createUserSchema } from './schema/createUserSchema.js';
-import type { VerifyEmailDto } from './dto/verify-email.dto.js';
-import { verifyEmailSchema } from './schema/verifyEmailSchema.js';
-import type { ResendVerificationDto } from './dto/resend-verification.dto.js';
-import { resendVerificationSchema } from './schema/resendVerificationSchema.js';
 import {
   CreateUserRequestDto,
   UserProfileResponseDto,
-  ResendVerificationRequestDto,
-  VerificationEmailResponseDto,
-  VerifyEmailRequestDto,
 } from '../../docs/swagger.models.js';
-// import { Public } from '../../shared/decorators/auth.public.decorator.js';
 import {
   Public,
   TokenService,
@@ -60,9 +51,7 @@ export class UserController {
   @ApiCreatedResponse({
     type: UserProfileResponseDto,
   })
-  async register(
-    @Body(new ZodValidationPipe(createUserSchema)) body: CreateUserDto,
-  ) {
+  async register(@Body({ schema: createUserSchema }) body: CreateUserDto) {
     const user = await this.userService.register(body);
     await this.emailVerificationService.send(user);
     return successResponse(
@@ -70,41 +59,6 @@ export class UserController {
       user,
     );
   }
-
-  // @Public()
-  // @Post('verify-email')
-  // @ApiOperation({ summary: 'Verify a newly registered user email address' })
-  // @ApiBody({
-  //   type: VerifyEmailRequestDto,
-  // })
-  // @ApiOkResponse({
-  //   type: UserProfileResponseDto,
-  // })
-  // async verifyEmail(
-  //   @Body(new ZodValidationPipe(verifyEmailSchema)) body: VerifyEmailDto,
-  // ) {
-  //   const user = await this.userService.verifyEmail(body);
-
-  //   return successResponse('Email verified successfully', user);
-  // }
-
-  // @Public()
-  // @Post('resend-verification')
-  // @ApiOperation({ summary: 'Resend the email verification OTP' })
-  // @ApiBody({
-  //   type: ResendVerificationRequestDto,
-  // })
-  // @ApiOkResponse({
-  //   type: VerificationEmailResponseDto,
-  // })
-  // async resendVerification(
-  //   @Body(new ZodValidationPipe(resendVerificationSchema))
-  //   body: ResendVerificationDto,
-  // ) {
-  //   const result = await this.userService.resendVerification(body);
-
-  //   return successResponse('Verification email sent successfully', result);
-  // }
 
   @Get()
   @ApiCookieAuth('cookieAuth')
