@@ -7,19 +7,19 @@ import cookieParser from 'cookie-parser';
 import { ConfigService } from '@nestjs/config';
 
 async function bootstrap() {
-  const cookieSecret = process.env.COOKIE_SECRET!;
-  if (!cookieSecret) {
-    throw new Error('COOKIE_SECRET must be configured before starting the app');
-  }
+  // const cookieSecret = process.env.COOKIE_SECRET!;
+  // if (!cookieSecret) {
+  //   throw new Error('COOKIE_SECRET must be configured before starting the app');
+  // }
   const app = await NestFactory.create(AppModule, {
     rawBody: true,
     logger: new ConsoleLogger({
       // json: true,
     }),
 
-    cookies: {
-      secret: cookieSecret,
-    },
+    // cookies: {
+    //   secret: cookieSecret,
+    // },
   });
   app.enableCors();
   app.use(cookieParser());

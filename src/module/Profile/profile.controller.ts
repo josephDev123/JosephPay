@@ -1,9 +1,9 @@
-import { Controller, Get, Req } from '@nestjs/common';
+import { Controller, Get } from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
 import { ProfileService } from './profile.service.js';
-import type { Request } from 'express';
 import { successResponse } from '../../shared/http/api-response.js';
 import {
-  ApiCookieAuth,
+  ApiBearerAuth,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -16,13 +16,12 @@ export class ProfileController {
   constructor(private readonly profileService: ProfileService) {}
 
   @Get()
-  @ApiCookieAuth('cookieAuth')
+  @ApiBearerAuth('bearerAuth')
   @ApiOperation({ summary: 'Fetch the authenticated user profile' })
   @ApiOkResponse({
     type: ProfileResponseDto,
   })
-  async getProfile(@Req() req: Request) {
-    const userId = req.user?.sub;
+  async getProfile(@CurrentUser('id') userId: string) {
     const profile = await this.profileService.getProfile(userId);
 
     return successResponse('User profile fetched successfully', profile);

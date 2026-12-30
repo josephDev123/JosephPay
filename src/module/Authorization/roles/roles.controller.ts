@@ -7,11 +7,11 @@ import {
   Patch,
   Post,
   Query,
-  Req,
 } from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
 import {
+  ApiBearerAuth,
   ApiBody,
-  ApiCookieAuth,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
@@ -19,7 +19,6 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Request } from 'express';
 import {
   AssignUserRoleRequestDto,
   CreateRoleRequestDto,
@@ -60,7 +59,7 @@ import {
 import { RolesService } from './roles.service.js';
 
 @ApiTags('Roles')
-@ApiCookieAuth('cookieAuth')
+@ApiBearerAuth('bearerAuth')
 @Controller('api/v1/roles')
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
@@ -162,9 +161,8 @@ export class RolesController {
   @ApiOkResponse({ type: UserRoleResponseDto })
   async assignRoleToUser(
     @Body(new ZodValidationPipe(assignUserRoleSchema)) body: AssignUserRoleDto,
-    @Req() req: Request,
+    @CurrentUser('id') adminUserId: string,
   ) {
-    const adminUserId = req.user?.sub;
     const userRole = await this.rolesService.assignRoleToUser(
       body,
       adminUserId,

@@ -1,9 +1,9 @@
-import type { JwtPayload } from './auth.jwt.payload.js';
+import type { UserWithRelations } from '../../module/User/mappers/user.mapper.js';
 
 declare global {
   namespace Express {
     interface Request {
-      user?: JwtPayload;
+      user?: UserWithRelations | null;
     }
   }
 }

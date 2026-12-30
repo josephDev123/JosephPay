@@ -1,5 +1,6 @@
 import { jest } from '@jest/globals';
 import { ConflictException, NotFoundException } from '@nestjs/common';
+import { Prisma } from '../../../lib/prisma/generated/client.js';
 import { PermissionsRepository } from './permissions.repository.js';
 import { PermissionsService } from './permissions.service.js';
 
@@ -26,7 +27,6 @@ describe('PermissionsService', () => {
 
   describe('createPermission', () => {
     it('creates and returns mapped permission when code is unique', async () => {
-      permissionsRepository.findByCode.mockResolvedValue(null);
       permissionsRepository.create.mockResolvedValue({
         id: 'p-1',
         name: 'Create Users',
@@ -51,15 +51,12 @@ describe('PermissionsService', () => {
     });
 
     it('throws ConflictException if permission code already exists', async () => {
-      permissionsRepository.findByCode.mockResolvedValue({
-        id: 'p-existing',
-        name: 'Existing',
-        code: 'users:create',
-        resource: 'users',
-        action: 'create',
-        description: null,
-        createdAt,
-      });
+      permissionsRepository.create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+          code: 'P2002',
+          clientVersion: '7.9.1',
+        }),
+      );
 
       await expect(
         service.createPermission({
@@ -69,6 +66,7 @@ describe('PermissionsService', () => {
           action: 'create',
         }),
       ).rejects.toThrow(ConflictException);
+      expect(permissionsRepository.findByCode).not.toHaveBeenCalled();
     });
   });
 

@@ -9,8 +9,8 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  ApiBearerAuth,
   ApiBody,
-  ApiCookieAuth,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
@@ -42,7 +42,7 @@ import {
 import { PermissionsService } from './permissions.service.js';
 
 @ApiTags('Permissions')
-@ApiCookieAuth('cookieAuth')
+@ApiBearerAuth('bearerAuth')
 @Controller('api/v1/permissions')
 export class PermissionsController {
   constructor(private readonly permissionsService: PermissionsService) {}

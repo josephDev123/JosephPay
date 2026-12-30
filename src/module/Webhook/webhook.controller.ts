@@ -7,7 +7,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { Request } from 'express';
-import { Public } from '../../shared/decorators/auth.public.decorator.js';
+import { Public } from '@nestjs/authentication';
 import { WebhookResponseDto } from '../../docs/swagger.models.js';
 import { WebhookService } from './webhook.service.js';
 

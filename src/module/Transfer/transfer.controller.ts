@@ -1,6 +1,6 @@
-import { Body, Controller, Post, Req } from '@nestjs/common';
-import { ApiBody, ApiCookieAuth, ApiCreatedResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
+import { Body, Controller, Post } from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
+import { ApiBearerAuth, ApiBody, ApiCreatedResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { TransferService } from './transfer.service.js';
 import { serializeTransaction } from '../Transaction/transaction.service.js';
@@ -19,7 +19,7 @@ const transferSchema = z.object({
 type TransferInput = z.infer<typeof transferSchema>;
 
 @ApiTags('Internal Transfers')
-@ApiCookieAuth('cookieAuth')
+@ApiBearerAuth('bearerAuth')
 @Controller('api/v1/transfers/internal')
 export class TransferController {
   constructor(private readonly transferService: TransferService) {}
@@ -35,11 +35,11 @@ export class TransferController {
   })
   @ApiCreatedResponse({ type: TransferResponseDto })
   async transfer(
-    @Req() request: Request,
+    @CurrentUser('id') fromUserId: string,
     @Body(new ZodValidationPipe(transferSchema)) body: TransferInput,
   ) {
     const transaction = await this.transferService.transfer({
-      fromUserId: request.user!.sub,
+      fromUserId,
       ...body,
     });
     return successResponse(

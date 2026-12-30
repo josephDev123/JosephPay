@@ -47,6 +47,7 @@ export interface RoleItemView {
   roleId: string;
   roleName?: string;
   roleCode?: string;
+  permissions?: string[];
   assignedBy?: string | null;
   assignedAt: Date;
   expiresAt: Date | null;
@@ -134,6 +135,11 @@ type UserRoleItem = {
   role?: {
     name?: string;
     code?: string;
+    permissions?: {
+      permission?: {
+        code?: string;
+      } | null;
+    }[];
   } | null;
 };
 
@@ -158,6 +164,10 @@ export function mapUserProfile(user: UserWithRelations): UserProfileView {
       roleId: ur.roleId,
       roleName: ur.roleName ?? ur.role?.name,
       roleCode: ur.roleCode ?? ur.role?.code,
+      permissions:
+        ur.role?.permissions
+          ?.map((rp) => rp.permission?.code)
+          .filter((code): code is string => Boolean(code)) ?? [],
       assignedBy: ur.assignedBy ?? null,
       assignedAt: ur.assignedAt,
       expiresAt: ur.expiresAt ?? null,

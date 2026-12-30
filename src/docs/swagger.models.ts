@@ -124,6 +124,13 @@ export class UserRoleItemDto {
   roleCode?: string;
 
   @ApiPropertyOptional({
+    type: [String],
+    example: ['balances:read', 'deposits:create'],
+    description: 'Permission codes attached to this role.',
+  })
+  permissions?: string[];
+
+  @ApiPropertyOptional({
     example: 'SYSTEM_REGISTRATION',
     nullable: true,
   })
@@ -211,6 +218,22 @@ export class UserProfileDto {
   roles!: UserRoleItemDto[];
 }
 
+export class AuthLoginDataDto extends UserProfileDto {
+  @ApiProperty({
+    example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+    description:
+      'Short-lived JWT access token for Authorization: Bearer <token>.',
+  })
+  accessToken!: string;
+
+  @ApiProperty({
+    example: 'rt_9f8e7d6c5b4a3210...',
+    description:
+      'Single-use opaque refresh token used with POST /api/v1/users/refresh.',
+  })
+  refreshToken!: string;
+}
+
 export class AuthLoginResponseDto {
   @ApiProperty({
     example: true,
@@ -223,9 +246,39 @@ export class AuthLoginResponseDto {
   message!: string;
 
   @ApiProperty({
-    type: () => UserProfileDto,
+    type: () => AuthLoginDataDto,
   })
-  data!: UserProfileDto;
+  data!: AuthLoginDataDto;
+}
+
+export class TokenPairResponseDto {
+  @ApiProperty({
+    example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+  })
+  accessToken!: string;
+
+  @ApiProperty({
+    example: 'rt_9f8e7d6c5b4a3210...',
+  })
+  refreshToken!: string;
+
+  @ApiProperty({
+    example: 900,
+    description: 'Seconds until the access token expires.',
+  })
+  expiresIn!: number;
+}
+
+export class VerifyEmailResponseDto {
+  @ApiProperty({
+    example: 'jane.doe@example.com',
+  })
+  email!: string;
+
+  @ApiProperty({
+    example: true,
+  })
+  emailVerified!: boolean;
 }
 
 export class ProfileResponseDto {
@@ -243,75 +296,6 @@ export class ProfileResponseDto {
     type: () => ProfileDto,
   })
   data!: ProfileDto;
-}
-
-export class AuthLoginRequestDto {
-  @ApiProperty({
-    example: 'jane.doe@example.com',
-  })
-  email!: string;
-
-  @ApiProperty({
-    example: 'StrongPassword123!',
-    minLength: 8,
-  })
-  password!: string;
-}
-
-export class CreateUserRequestDto {
-  @ApiProperty({
-    example: 'jane.doe@example.com',
-  })
-  email!: string;
-
-  @ApiProperty({
-    example: 'Jane Doe',
-  })
-  firstName!: string;
-
-  @ApiProperty({
-    example: 'Doe',
-  })
-  lastName!: string;
-
-  @ApiProperty({
-    example: 'Doe',
-  })
-  middleName!: string;
-
-  @ApiProperty({
-    example: 'StrongPassword123!',
-    minLength: 8,
-  })
-  password!: string;
-
-  @ApiPropertyOptional({
-    example: 'CUSTOMER',
-    description:
-      'Initial role code for the user. Defaults to CUSTOMER. Public self-registration allows CUSTOMER or MERCHANT.',
-  })
-  roleCode?: string;
-}
-
-export class VerifyEmailRequestDto {
-  @ApiProperty({
-    example: 'jane.doe@example.com',
-  })
-  email!: string;
-
-  @ApiProperty({
-    example: '123456',
-    minLength: 6,
-    maxLength: 6,
-  })
-  otp!: string;
-}
-
-export class ResendVerificationRequestDto {
-  @ApiProperty({
-    example: 'jane.doe@example.com',
-  })
-  email!: string;
 }
 
 export class VerificationEmailResponseDto {

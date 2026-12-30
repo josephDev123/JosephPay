@@ -1,7 +1,7 @@
 import { Body, Controller, Post } from '@nestjs/common';
 import {
+  ApiBearerAuth,
   ApiBody,
-  ApiCookieAuth,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -19,7 +19,7 @@ import {
 import { LedgerAccountService } from './ledger-account.service.js';
 
 @ApiTags('Ledger Accounts')
-@ApiCookieAuth('cookieAuth')
+@ApiBearerAuth('bearerAuth')
 @Controller('api/v1/ledger-accounts')
 export class LedgerAccountController {
   constructor(private readonly ledgerAccountService: LedgerAccountService) {}

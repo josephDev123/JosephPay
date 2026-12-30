@@ -8,7 +8,14 @@ export function setupSwagger(app: INestApplication) {
     .setTitle('Fintech Platform API')
     .setDescription('Swagger documentation for the fintech backend API')
     .setVersion('1.0.0')
-    .addCookieAuth('access_token', undefined, 'cookieAuth')
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+      },
+      'bearerAuth',
+    )
     .build();
 
   const document = SwaggerModule.createDocument(app, config, {

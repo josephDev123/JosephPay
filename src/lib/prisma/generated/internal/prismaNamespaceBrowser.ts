@@ -87,7 +87,8 @@ export const RolePermissionScalarFieldEnum = {
   id: 'id',
   roleId: 'roleId',
   permissionId: 'permissionId',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type RolePermissionScalarFieldEnum = (typeof RolePermissionScalarFieldEnum)[keyof typeof RolePermissionScalarFieldEnum]

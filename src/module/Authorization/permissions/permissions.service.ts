@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '../../../lib/prisma/generated/client.js';
 import { errorResponse } from '../../../shared/http/api-response.js';
 import type { CreatePermissionDto } from './dto/create-permission.dto.js';
 import type { QueryPermissionDto } from './dto/query-permission.dto.js';
@@ -22,19 +23,25 @@ export class PermissionsService {
   constructor(private readonly permissionsRepository: PermissionsRepository) {}
 
   async createPermission(dto: CreatePermissionDto): Promise<PermissionView> {
-    const existing = await this.permissionsRepository.findByCode(dto.code);
-    if (existing) {
-      throw new ConflictException(
-        errorResponse(
-          'Permission with this code already exists',
-          'PERMISSION_CODE_EXISTS',
-          [`Permission code "${dto.code}" is already in use`],
-        ),
-      );
-    }
+    try {
+      const permission = await this.permissionsRepository.create(dto);
+      return mapPermission(permission);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          errorResponse(
+            'Permission with this code already exists',
+            'PERMISSION_CODE_EXISTS',
+            [`Permission code "${dto.code}" is already in use`],
+          ),
+        );
+      }
 
-    const permission = await this.permissionsRepository.create(dto);
-    return mapPermission(permission);
+      throw error;
+    }
   }
 
   async getPermissions(
@@ -71,9 +78,14 @@ export class PermissionsService {
   ): Promise<PermissionView> {
     await this.getPermissionById(id);
 
-    if (dto.code) {
-      const existing = await this.permissionsRepository.findByCode(dto.code);
-      if (existing && existing.id !== id) {
+    try {
+      const updated = await this.permissionsRepository.update(id, dto);
+      return mapPermission(updated);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
         throw new ConflictException(
           errorResponse(
             'Permission code already in use',
@@ -82,10 +94,9 @@ export class PermissionsService {
           ),
         );
       }
-    }
 
-    const updated = await this.permissionsRepository.update(id, dto);
-    return mapPermission(updated);
+      throw error;
+    }
   }
 
   async deletePermission(id: string): Promise<{ deleted: boolean }> {

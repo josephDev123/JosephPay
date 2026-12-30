@@ -1,12 +1,12 @@
-import { Body, Controller, Post, Req } from '@nestjs/common';
+import { Body, Controller, Post } from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
 import {
+  ApiBearerAuth,
   ApiBody,
-  ApiCookieAuth,
   ApiCreatedResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Request } from 'express';
 import { z } from 'zod';
 import { ZodValidationPipe } from '../../shared/pipes/zod-validation.pipe.js';
 import { successResponse } from '../../shared/http/api-response.js';
@@ -19,7 +19,7 @@ import { createFundingSchema } from './schema/createFundingSchema.js';
 import { type createFundingDTO } from './dto/createFundingDTO.js';
 
 @ApiTags('Wallet Funding')
-@ApiCookieAuth('cookieAuth')
+@ApiBearerAuth('bearerAuth')
 @Controller('api/v1/wallet/fund')
 export class WalletFundingController {
   constructor(private readonly service: WalletFundingService) {}
@@ -28,12 +28,12 @@ export class WalletFundingController {
   @ApiBody({ type: WalletFundingRequestDto })
   @ApiCreatedResponse({ type: TransactionResponseDto })
   async create(
-    @Req() request: Request,
+    @CurrentUser('id') userId: string,
     @Body(new ZodValidationPipe(createFundingSchema))
     body: createFundingDTO,
   ) {
     const funding = await this.service.initiate({
-      userId: request.user!.sub,
+      userId,
       ...body,
     });
     return successResponse('Wallet funding initialized successfully', {

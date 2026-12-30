@@ -1,7 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { AppService } from './app.service.js';
-import { Public } from './shared/decorators/auth.public.decorator.js';
+import { Public } from '@nestjs/authentication';
 
 @ApiTags('Health')
 @Controller()

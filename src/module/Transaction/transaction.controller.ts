@@ -1,6 +1,6 @@
-import { Controller, Get, Param, Req } from '@nestjs/common';
-import { ApiCookieAuth, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
+import { Controller, Get, Param } from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { serializeTransaction, TransactionService } from './transaction.service.js';
 import { successResponse } from '../../shared/http/api-response.js';
 import {
@@ -9,7 +9,7 @@ import {
 } from '../../docs/swagger.models.js';
 
 @ApiTags('Transactions')
-@ApiCookieAuth('cookieAuth')
+@ApiBearerAuth('bearerAuth')
 @Controller('api/v1/transactions')
 export class TransactionController {
   constructor(private readonly transactionService: TransactionService) {}
@@ -17,8 +17,8 @@ export class TransactionController {
   @Get()
   @ApiOperation({ summary: 'List the authenticated user transactions' })
   @ApiOkResponse({ type: TransactionListResponseDto })
-  async list(@Req() request: Request) {
-    const transactions = await this.transactionService.listForUser(request.user!.sub);
+  async list(@CurrentUser('id') userId: string) {
+    const transactions = await this.transactionService.listForUser(userId);
     return successResponse('Transactions fetched successfully', transactions);
   }
 
@@ -26,9 +26,12 @@ export class TransactionController {
   @ApiOperation({ summary: 'Fetch one authenticated user transaction' })
   @ApiParam({ name: 'transactionId', format: 'uuid', example: 'a1b2c3d4-e5f6-4789-9012-345678901234' })
   @ApiOkResponse({ type: TransactionResponseDto })
-  async get(@Req() request: Request, @Param('transactionId') transactionId: string) {
+  async get(
+    @CurrentUser('id') userId: string,
+    @Param('transactionId') transactionId: string,
+  ) {
     const transaction = await this.transactionService.findForUser(
-      request.user!.sub,
+      userId,
       transactionId,
     );
     return successResponse(

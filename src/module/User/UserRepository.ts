@@ -2,8 +2,10 @@ import { Injectable } from '@nestjs/common';
 import {
   Prisma,
   type Kyc,
+  type Permission,
   PrismaClient,
   type Role,
+  type RolePermission,
   type UserRole,
   Wallet,
   WalletBalance,
@@ -47,7 +49,17 @@ export class UserRepository {
         wallet: { include: { balances: { include: { ledgerAccount: true } } } },
         kyc: true,
         profile: true,
-        userRole: { include: { role: true } },
+        userRole: {
+          include: {
+            role: {
+              include: {
+                permissions: {
+                  include: { permission: true },
+                },
+              },
+            },
+          },
+        },
       } as never,
     }) as unknown as Promise<
       | (UserRecord & {
@@ -60,7 +72,13 @@ export class UserRepository {
             | null;
           kyc: Kyc | null;
           profile: ProfileRecord | null;
-          userRole: (UserRole & { role: Role | null })[];
+          userRole: (UserRole & {
+            role:
+              | (Role & {
+                  permissions: (RolePermission & { permission: Permission })[];
+                })
+              | null;
+          })[];
         })
       | null
     >;

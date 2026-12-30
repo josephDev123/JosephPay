@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '../../../lib/prisma/generated/client.js';
 import { PrismaService } from '../../../lib/prisma/prisma.service.js';
 import { errorResponse } from '../../../shared/http/api-response.js';
 import { PermissionsRepository } from '../permissions/permissions.repository.js';
@@ -33,57 +34,78 @@ export class RolesService {
     private readonly permissionsRepository: PermissionsRepository,
   ) {}
 
-  async createRole(dto: CreateRoleDto): Promise<RoleView> {
-    const existingRole = await this.rolesRepository.findByCode(dto.code);
-    if (existingRole) {
-      throw new ConflictException(
+  private async validatePermissionIds(
+    permissionIds: string[],
+    database: DatabaseClient = this.prisma,
+  ): Promise<string[]> {
+    const uniquePermissionIds = [...new Set(permissionIds)];
+    if (uniquePermissionIds.length === 0) {
+      return [];
+    }
+
+    const permissions = await this.permissionsRepository.findByIds(
+      uniquePermissionIds,
+      database,
+    );
+    if (permissions.length !== uniquePermissionIds.length) {
+      throw new BadRequestException(
         errorResponse(
-          'Role with this code already exists',
-          'ROLE_CODE_EXISTS',
-          [`Role code "${dto.code}" is already taken`],
+          'One or more permission IDs are invalid',
+          'INVALID_PERMISSIONS',
+          ['Ensure all specified permission IDs exist in the database'],
         ),
       );
     }
 
-    if (dto.permissionIds && dto.permissionIds.length > 0) {
-      const permissions = await this.permissionsRepository.findByIds(
-        dto.permissionIds,
-      );
-      if (permissions.length !== dto.permissionIds.length) {
-        throw new BadRequestException(
+    return uniquePermissionIds;
+  }
+
+  async createRole(dto: CreateRoleDto): Promise<RoleView> {
+    try {
+      const created = await this.prisma.$transaction(async (tx) => {
+        const role = await this.rolesRepository.create(
+          {
+            name: dto.name,
+            code: dto.code,
+            description: dto.description,
+            isSystem: dto.isSystem,
+            isActive: dto.isActive,
+          },
+          tx,
+        );
+
+        const uniquePermissionIds = dto.permissionIds?.length
+          ? await this.validatePermissionIds(dto.permissionIds, tx)
+          : [];
+
+        if (uniquePermissionIds.length > 0) {
+          await this.rolesRepository.addPermissions(
+            role.id,
+            uniquePermissionIds,
+            tx,
+          );
+        }
+
+        return this.rolesRepository.findById(role.id, tx);
+      });
+
+      return mapRole(created!);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException(
           errorResponse(
-            'One or more permission IDs are invalid',
-            'INVALID_PERMISSIONS',
-            ['Ensure all specified permission IDs exist in the database'],
+            'Role with this code already exists',
+            'ROLE_CODE_EXISTS',
+            [`Role code "${dto.code}" is already taken`],
           ),
         );
       }
+
+      throw error;
     }
-
-    const created = await this.prisma.$transaction(async (tx) => {
-      const role = await this.rolesRepository.create(
-        {
-          name: dto.name,
-          code: dto.code,
-          description: dto.description,
-          isSystem: dto.isSystem,
-          isActive: dto.isActive,
-        },
-        tx,
-      );
-
-      if (dto.permissionIds && dto.permissionIds.length > 0) {
-        await this.rolesRepository.addPermissions(
-          role.id,
-          dto.permissionIds,
-          tx,
-        );
-      }
-
-      return this.rolesRepository.findById(role.id, tx);
-    });
-
-    return mapRole(created!);
   }
 
   async getRoles(query: QueryRoleDto): Promise<PaginatedRoles> {
@@ -122,22 +144,12 @@ export class RolesService {
       );
     }
 
-    if (dto.permissionIds && dto.permissionIds.length > 0) {
-      const permissions = await this.permissionsRepository.findByIds(
-        dto.permissionIds,
-      );
-      if (permissions.length !== dto.permissionIds.length) {
-        throw new BadRequestException(
-          errorResponse(
-            'One or more permission IDs are invalid',
-            'INVALID_PERMISSIONS',
-            ['Ensure all specified permission IDs exist in the database'],
-          ),
-        );
-      }
-    }
-
     const updated = await this.prisma.$transaction(async (tx) => {
+      const uniquePermissionIds =
+        dto.permissionIds !== undefined
+          ? await this.validatePermissionIds(dto.permissionIds, tx)
+          : undefined;
+
       await this.rolesRepository.update(
         id,
         {
@@ -148,8 +160,12 @@ export class RolesService {
         tx,
       );
 
-      if (dto.permissionIds !== undefined) {
-        await this.rolesRepository.syncPermissions(id, dto.permissionIds, tx);
+      if (uniquePermissionIds !== undefined) {
+        await this.rolesRepository.syncPermissions(
+          id,
+          uniquePermissionIds,
+          tx,
+        );
       }
 
       return this.rolesRepository.findById(id, tx);
@@ -201,32 +217,57 @@ export class RolesService {
     roleId: string,
     permissionIds: string[],
   ): Promise<RoleView> {
-    await this.getRoleById(roleId);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const role = await this.rolesRepository.findById(roleId, tx);
+      if (!role) {
+        throw new NotFoundException(
+          errorResponse('Role not found', 'ROLE_NOT_FOUND', [
+            `No role found with id: ${roleId}`,
+          ]),
+        );
+      }
 
-    const permissions =
-      await this.permissionsRepository.findByIds(permissionIds);
-    if (permissions.length !== permissionIds.length) {
-      throw new BadRequestException(
-        errorResponse(
-          'One or more permission IDs are invalid',
-          'INVALID_PERMISSIONS',
-          ['Ensure all specified permission IDs exist in the database'],
-        ),
+      const uniquePermissionIds = await this.validatePermissionIds(
+        permissionIds,
+        tx,
       );
-    }
+      await this.rolesRepository.addPermissions(
+        roleId,
+        uniquePermissionIds,
+        tx,
+      );
 
-    await this.rolesRepository.addPermissions(roleId, permissionIds);
-    return this.getRoleById(roleId);
+      return this.rolesRepository.findById(roleId, tx);
+    });
+
+    return mapRole(updated!);
   }
 
   async detachPermissions(
     roleId: string,
     permissionIds: string[],
   ): Promise<RoleView> {
-    await this.getRoleById(roleId);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const role = await this.rolesRepository.findById(roleId, tx);
+      if (!role) {
+        throw new NotFoundException(
+          errorResponse('Role not found', 'ROLE_NOT_FOUND', [
+            `No role found with id: ${roleId}`,
+          ]),
+        );
+      }
 
-    await this.rolesRepository.removePermissions(roleId, permissionIds);
-    return this.getRoleById(roleId);
+      const uniquePermissionIds = [...new Set(permissionIds)];
+      await this.rolesRepository.removePermissions(
+        roleId,
+        uniquePermissionIds,
+        tx,
+      );
+
+      return this.rolesRepository.findById(roleId, tx);
+    });
+
+    return mapRole(updated!);
   }
 
   async assignRoleToUser(

@@ -8,8 +8,8 @@ import {
   Post,
 } from '@nestjs/common';
 import {
+  ApiBearerAuth,
   ApiBody,
-  ApiCookieAuth,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
@@ -30,10 +30,10 @@ import {
   ReviewKycRequestDto,
   SubmitKycRequestDto,
 } from '../../docs/swagger.models.js';
-import { Public } from '../../shared/decorators/auth.public.decorator.js';
+import { Public } from '@nestjs/authentication';
 
 @ApiTags('KYC')
-@ApiCookieAuth('cookieAuth')
+@ApiBearerAuth('bearerAuth')
 @Controller('api/v1/kyc')
 export class KycController {
   constructor(private readonly kycService: KycService) {}

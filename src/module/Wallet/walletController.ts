@@ -1,5 +1,6 @@
 import { Body, Controller, Post, UsePipes } from '@nestjs/common';
 import {
+  ApiBearerAuth,
   ApiBody,
   ApiCreatedResponse,
   ApiOperation,
@@ -18,6 +19,7 @@ import {
 } from '../../docs/swagger.models.js';
 
 @ApiTags('Wallet')
+@ApiBearerAuth('bearerAuth')
 @Controller('api/v1/wallet')
 export class WalletController {
   constructor(private readonly walletService: WalletService) {}

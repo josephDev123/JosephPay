@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '../../../lib/prisma/generated/client.js';
 import { PrismaService } from '../../../lib/prisma/prisma.service.js';
 import { PermissionsRepository } from '../permissions/permissions.repository.js';
 import { RolesRepository } from './roles.repository.js';
@@ -54,7 +55,6 @@ describe('RolesService', () => {
 
   describe('createRole', () => {
     it('creates a new role with permissions', async () => {
-      rolesRepository.findByCode.mockResolvedValue(null);
       permissionsRepository.findByIds.mockResolvedValue([
         {
           id: 'perm-1',
@@ -82,6 +82,7 @@ describe('RolesService', () => {
             roleId: 'role-1',
             permissionId: 'perm-1',
             createdAt,
+            updatedAt: createdAt,
             permission: {
               id: 'perm-1',
               name: 'Read',
@@ -110,9 +111,12 @@ describe('RolesService', () => {
     });
 
     it('throws ConflictException if role code already exists', async () => {
-      rolesRepository.findByCode.mockResolvedValue({
-        id: 'r-existing',
-      } as never);
+      rolesRepository.create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+          code: 'P2002',
+          clientVersion: '7.9.1',
+        }),
+      );
 
       await expect(
         service.createRole({
@@ -120,6 +124,7 @@ describe('RolesService', () => {
           code: 'ADMIN',
         }),
       ).rejects.toThrow(ConflictException);
+      expect(rolesRepository.findByCode).not.toHaveBeenCalled();
     });
   });
 
